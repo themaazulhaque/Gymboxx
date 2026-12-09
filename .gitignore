@@ -1,0 +1,77 @@
+# ---------------------------------------------------------------------------
+# GYMBOXX RELOADED — root .gitignore (Next.js web/ + Express server/)
+# ---------------------------------------------------------------------------
+
+# Dependencies -----------------------------------------------------------------
+node_modules/
+**/node_modules/
+.pnp
+.pnp.*
+
+# Next.js / front-end build output --------------------------------------------
+.next/
+out/
+build/
+dist/
+*.tsbuildinfo
+.vercel/
+.turbo/
+.parcel-cache/
+
+# Backend build output ----------------------------------------------------------
+.serverless/
+
+# Caches -----------------------------------------------------------------------
+.cache/
+.eslintcache
+coverage/
+.nyc_output/
+
+# Environment & secrets --------------------------------------------------------
+# Real credentials live only in the local (untracked) environment files.
+.env
+.env.*
+!.env.example
+
+# Logs --------------------------------------------------------------------------
+*.log
+logs/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Temporary files ---------------------------------------------------------------
+tmp/
+temp/
+*.tmp
+*.swp
+*~
+
+# Local tooling & local data (downloaded binaries, local MongoDB, QA runs) -----
+.tooling/
+.data/
+**/.data/
+.playwright-cli/
+playwright-report/
+test-results/
+blob-report/
+.playwright/
+
+# Browser QA probes / one-off dev scripts (local scratch, not part of the app) --
+output/
+
+# Runtime upload storage (user media written by the API) ------------------------
+uploads/
+server/uploads/*
+!server/uploads/.gitkeep
+
+# OS-generated files ------------------------------------------------------------
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors -----------------------------------------------------------------------
+.idea/
+.vscode/
+*.iml

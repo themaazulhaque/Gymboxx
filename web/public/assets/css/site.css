@@ -1,0 +1,414 @@
+/* ==========================================================================
+   SITE OVERRIDES — GYMBOXX RELOADED
+   --------------------------------------------------------------------------
+   Loaded after `main.css`. Everything here is either a fix for the dynamic
+   build or a component the original static markup did not have.
+
+   1. Top-of-page fix — the ticker now sits directly under the shell edge and
+      the navigation floats over the hero, so no blank bone band shows.
+   2. The review form is now a compact trigger + modal.
+   3. Small helpers used by the React components.
+   ========================================================================== */
+
+/* --------------------------------------------------- 1. top-of-page fix */
+
+/* The ticker is the first thing inside the shell. The navigation follows it
+   and overlaps the hero (the hero already reserves `--nav-h` of top padding),
+   so the shell's bone background is never visible above the film. */
+.offers {
+  margin-top: 0;
+}
+
+/* The shell's top corners are rounded, so the ticker reads as the inset
+   edge of the frame rather than a bar floating over the page. */
+.shell > .offers:first-child {
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+
+/* The navigation no longer overlaps the ticker, so it needs its own
+   separation from the hero behind it. */
+.site-header {
+  border-bottom-color: rgba(240, 237, 228, 0.14);
+}
+
+/* On the About page the header sits above a page hero rather than the film;
+   the same overlap rules apply. */
+.page-hero { margin-top: 0; }
+
+/* --------------------------------------------- 2. review trigger + modal */
+
+/* The permanent form block is replaced by one compact button. */
+.review-cta {
+  display: flex;
+  justify-content: center;
+  margin-top: clamp(40px, 5vw, 64px);
+}
+
+.review-cta__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 8px 0 24px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: 500 10px/1 var(--mono);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  transition: background 0.35s var(--ease), color 0.35s var(--ease),
+    border-color 0.35s var(--ease), transform 0.35s var(--ease);
+}
+.review-cta__btn:hover,
+.review-cta__btn:focus-visible {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bone);
+  transform: translateY(-2px);
+}
+.review-cta__btn .icon { width: 15px; height: 15px; }
+.review-cta__icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--lime);
+  color: var(--ink);
+}
+.review-cta__note {
+  margin-top: 14px;
+  text-align: center;
+  font: 400 9px/1.6 var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* The modal itself. Reuses the existing `.modal` shell. */
+.modal--review {
+  width: min(94vw, 620px);
+  max-height: 90dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.modal--review .modal__bar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--ink-2);
+}
+.review-form {
+  padding: clamp(20px, 3vw, 32px);
+  display: grid;
+  gap: 18px;
+}
+.review-form__lede {
+  font: 400 12px/1.6 var(--mono);
+  letter-spacing: 0.04em;
+  color: var(--muted-dark);
+}
+.review-form__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+.review-form__row--wide { grid-column: 1 / -1; }
+
+/* Fields inside the dark modal need light-on-dark treatment. */
+.modal--review .field label,
+.modal--review .field__label {
+  color: var(--bone);
+}
+.modal--review .field input,
+.modal--review .field textarea {
+  background: rgba(240, 237, 228, 0.05);
+  border-color: var(--line-dark);
+  color: var(--bone);
+}
+.modal--review .field input::placeholder,
+.modal--review .field textarea::placeholder { color: rgba(163, 180, 185, 0.7); }
+.modal--review .field input:focus,
+.modal--review .field textarea:focus {
+  border-color: var(--lime);
+  background: rgba(240, 237, 228, 0.08);
+}
+.modal--review .field__hint { color: var(--muted-dark); }
+.modal--review .field__hint--error { color: #ff9d8a; }
+.modal--review .field input[aria-invalid="true"],
+.modal--review .field textarea[aria-invalid="true"] { border-color: #ff9d8a; }
+
+.review-form__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line-dark);
+}
+.review-form__status {
+  flex: 1 1 240px;
+  font: 400 10.5px/1.6 var(--mono);
+  letter-spacing: 0.04em;
+  color: var(--muted-dark);
+}
+.review-form__status--ok { color: var(--lime); }
+.review-form__status--error { color: #ff9d8a; }
+
+/* Star picker inside the dark modal. */
+.modal--review .stars button { color: rgba(240, 237, 228, 0.28); }
+.modal--review .stars button.is-on,
+.modal--review .stars button:hover { color: var(--lime); }
+.modal--review .stars button:focus-visible { outline-color: var(--lime); }
+
+/* Upload row inside the dark modal. */
+.modal--review .upload__label {
+  border-color: var(--line-dark);
+  color: var(--muted-dark);
+  background: rgba(240, 237, 228, 0.04);
+}
+.modal--review .upload__label:hover { border-color: var(--lime); color: var(--bone); }
+.modal--review .upload__label strong { color: var(--bone); }
+
+/* ------------------------------------------------ 3. small shared helpers */
+
+/* A graceful placeholder for an image that fails to load. The `onError`
+   handler in the React image component swaps in this block, so a missing
+   file never leaves a broken glyph on the page. */
+.media-fallback {
+  display: grid;
+  place-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  min-height: 120px;
+  padding: 18px;
+  text-align: center;
+  background:
+    repeating-linear-gradient(135deg, rgba(7, 20, 29, 0.05) 0 10px, rgba(7, 20, 29, 0.09) 10px 20px);
+  color: var(--muted);
+}
+.media-fallback__label {
+  font: 500 9px/1.4 var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.media-fallback .icon { width: 20px; height: 20px; opacity: 0.55; }
+
+/* A failed image inside a light section keeps the same visual language. */
+.media--broken { display: none; }
+
+/* Live region announcements used by the reviews and forms. */
+.form-live {
+  min-height: 1px;
+}
+
+/* The "no content yet" state used by every dynamic list. */
+.empty-state {
+  display: grid;
+  place-items: center;
+  gap: 10px;
+  padding: clamp(32px, 6vw, 64px) 20px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 18px;
+  text-align: center;
+  color: var(--muted);
+}
+.empty-state__title {
+  font: 500 11px/1 var(--mono);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.empty-state__body { max-width: 46ch; font-size: 14px; line-height: 1.6; }
+
+/* ==========================================================================
+   4. SOCIAL MEDIA — the three media sources
+   --------------------------------------------------------------------------
+   The card design itself is untouched (`main.css` owns `.vcard` and its grid).
+   What is added here is how each media source behaves:
+
+     image      — a still image. Nothing happens on hover or click.
+     video      — the cover, then the video on hover; a tap toggles on touch.
+     instagram  — Instagram's own embed, held inside the card's aspect ratio.
+   ========================================================================== */
+
+/* The video sits exactly over the cover so swapping between them cannot move
+   anything: same box, same aspect ratio, absolutely positioned. */
+.vcard__video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.35s var(--ease);
+  z-index: 1;
+}
+
+.vcard.is-previewing .vcard__video,
+.vcard[data-video]:hover .vcard__video {
+  opacity: 1;
+}
+
+/* The cover image is behind the video and simply stays there. */
+.vcard[data-video] .vcard__media img {
+  position: relative;
+  z-index: 0;
+}
+
+/* A playing card shows no play affordance — the video is the affordance. */
+.vcard.is-previewing .vcard__play {
+  opacity: 0;
+  transform: scale(0.8);
+}
+
+/* Touch and keyboard: the card is a control, so it must look and act like one
+   without relying on hover. */
+.vcard[data-video] {
+  cursor: pointer;
+}
+
+.vcard[data-video] .vcard__preview {
+  cursor: pointer;
+}
+
+/* The sound control. Videos start muted because browsers refuse to autoplay
+   with audio, so this is the visitor's way to turn the sound on. */
+.vcard__sound {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid rgba(240, 237, 228, 0.5);
+  border-radius: 50%;
+  background: rgba(7, 20, 29, 0.55);
+  color: var(--bone);
+  backdrop-filter: blur(6px);
+  transition: background 0.3s var(--ease), color 0.3s var(--ease),
+    border-color 0.3s var(--ease), opacity 0.3s var(--ease), transform 0.3s var(--ease);
+}
+
+.vcard__sound .icon {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Which glyph shows: muted by default. */
+.vcard__sound .icon--sound { display: none; }
+.vcard__sound .icon--muted { display: block; }
+.vcard__sound.is-on .icon--muted { display: none; }
+.vcard__sound.is-on .icon--sound { display: block; }
+
+.vcard__sound:hover,
+.vcard__sound:focus-visible {
+  background: var(--bone);
+  border-color: var(--bone);
+  color: var(--ink);
+}
+
+.vcard__sound.is-on {
+  border-color: var(--lime);
+  color: var(--lime);
+}
+
+.vcard__sound.is-on:hover {
+  background: var(--lime);
+  color: var(--ink);
+}
+
+/* It stays visible while the video plays — unlike the play affordance, the
+   sound choice is something the visitor may want to change mid-playback. */
+
+/* Instagram's iframe fills the card and keeps its aspect ratio. Instagram
+   controls what happens inside it; the frame is sized by us so the grid never
+   shifts while the reel is drawing. */
+.ig-embed {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: var(--ink-2);
+  overflow: hidden;
+}
+
+.ig-embed iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+/* The cover stays visible behind the iframe while it loads, so the card keeps
+   its shape. */
+.ig-embed__loading {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(7, 20, 29, 0.1), rgba(7, 20, 29, 0.45));
+  animation: ig-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes ig-pulse {
+  0%,
+  100% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ig-embed__loading {
+    animation: none;
+    opacity: 0.6;
+  }
+}
+
+/* Honest failure states — a card that cannot play says so on the card. */
+.ig-embed__failed,
+.vcard__unplayable {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  text-align: center;
+  font: 400 10px/1.6 var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--bone);
+  background: rgba(7, 20, 29, 0.82);
+  backdrop-filter: blur(2px);
+}
+
+.vcard__unplayable {
+  position: static;
+  inset: auto;
+  margin-top: 10px;
+  background: rgba(7, 20, 29, 0.08);
+  color: var(--muted);
+  backdrop-filter: none;
+}
+
+/* ------------------------------------------------------------- responsive */
+
+@media (max-width: 640px) {
+  .review-form__grid { grid-template-columns: 1fr; }
+  .review-form__foot { flex-direction: column; align-items: stretch; }
+  .review-form__foot .btn { justify-content: center; }
+  .review-cta__btn { width: 100%; justify-content: center; }
+}
