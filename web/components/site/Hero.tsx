@@ -129,10 +129,12 @@ export default function Hero({
           <source src={video} type="video/mp4" />
         </video>
         <div className="hero__grade" aria-hidden="true" />
-        <p className="hero__film-tag">
-          <span className="dot" />
-          {filmTag}
-        </p>
+        {filmTag ? (
+          <p className="hero__film-tag">
+            <span className="dot" />
+            {filmTag}
+          </p>
+        ) : null}
       </div>
 
       <div className="hero__inner wrap">
@@ -202,10 +204,8 @@ export default function Hero({
                 <svg className="icon icon--play" aria-hidden="true">
                   <use href="#i-play" />
                 </svg>
-                <span className="film-btn__label">{paused ? 'Play film' : 'Pause film'}</span>
               </button>
-              <a className="scroll-cue" href="#about" aria-label="Scroll to explore the gym">
-                <span>Scroll to explore</span>
+              <a className="scroll-cue" href="#about" aria-label="Scroll to the next section">
                 <span className="scroll-cue__track" aria-hidden="true">
                   <i />
                 </span>

@@ -12,23 +12,11 @@ import SmartImage from './SmartImage';
  * page even if the client asks for it.
  */
 export default function Reviews({ reviews }: { reviews: Review[] }) {
-  if (!reviews.length) {
-    return (
-      <div className="reviews__list">
-        <div className="empty-state">
-          <span className="empty-state__title">No published reviews yet</span>
-          <p className="empty-state__body">
-            Every review is checked by the team before it appears. Be the first — your review will
-            show up once it is approved.
-          </p>
-        </div>
-      </div>
-    );
-  }
+  if (!reviews.length) return null;
 
   return (
     <div className="reviews__list" data-reviews>
-      {reviews.map((item, index) => (
+      {reviews.map(item => (
         <article className={`review${item.featured ? ' review--lead' : ''}`} data-review-id={item._id} key={item._id}>
           <svg className="review__mark" aria-hidden="true" viewBox="0 0 48 36">
             <path d="M20 36V21C20 9 26 2 37 0l2 6c-6 2-9 6-9 12h9v18H20Zm-20 0V21C0 9 6 2 17 0l2 6c-6 2-9 6-9 12h9v18H0Z" />
@@ -49,7 +37,6 @@ export default function Reviews({ reviews }: { reviews: Review[] }) {
               <strong>{item.name}</strong>
               <span>{[item.role, item.date].filter(Boolean).join(' · ')}</span>
             </span>
-            <span className="review__demo">{`Member ${String(index + 1).padStart(2, '0')}`}</span>
           </footer>
         </article>
       ))}
@@ -203,7 +190,9 @@ export function AddReview() {
       const data = await res.json();
 
       if (!res.ok || !data.ok) {
-        const fields = data?.details?.fields || {};
+        /* The API reports field errors in two shapes depending on which
+           middleware caught the request — read both. */
+        const fields = data?.fields || data?.details?.fields || {};
         const flat: FormErrors = {};
         for (const [key, message] of Object.entries(fields)) {
           const short = key.split('.').pop() as keyof FormErrors;
@@ -240,14 +229,11 @@ export function AddReview() {
               <use href="#i-plus" />
             </svg>
           </span>
-          Add a review
-          <svg className="icon" aria-hidden="true">
+          <span className="review-cta__label">Add a review</span>
+          <svg className="icon review-cta__arrow" aria-hidden="true">
             <use href="#i-arrow" />
           </svg>
         </button>
-        <p className="review-cta__note">
-          Reviews are checked by the team before they appear on the site
-        </p>
       </div>
 
       <dialog

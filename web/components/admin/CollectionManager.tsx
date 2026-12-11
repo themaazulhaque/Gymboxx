@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ApiError, crud, uploadFile, uploadImage } from '@/lib/adminApi';
+import { ApiError, crud } from '@/lib/adminApi';
+import MediaCropper, { type CropResult } from './MediaCropper';
 import {
   Badge,
   Button,
@@ -36,7 +37,15 @@ type BaseField = {
 };
 
 export type FieldDef =
-  | (BaseField & { kind: 'text' | 'textarea' | 'media'; placeholder?: string; rows?: number })
+  | (BaseField & {
+      kind: 'text' | 'textarea' | 'media';
+      placeholder?: string;
+      rows?: number;
+      /** Layout slot the uploaded file is framed to. See `server/src/lib/slots.js`. */
+      slot?: string;
+      /** Field that receives the cover still taken from a clip. */
+      posterKey?: string;
+    })
   | (BaseField & { kind: 'select'; options: SelectOption[] })
   | (BaseField & { kind: 'toggle'; toggleLabel?: string })
   | (BaseField & { kind: 'list'; placeholder?: string })
@@ -361,6 +370,7 @@ export default function CollectionManager({
           error={error}
           value={String(draft[field.key] ?? '')}
           onChange={value => setValue(field.key, value)}
+          slot={field.slot}
         />
       );
     }
@@ -658,7 +668,8 @@ function MediaSourceField({
   url,
   errors,
   onChange,
-  onSourceChange
+  onSourceChange,
+  coverKey = 'cover'
 }: {
   id: string;
   label: string;
@@ -671,7 +682,12 @@ function MediaSourceField({
   errors: Record<string, string>;
   onChange: (key: string, value: string) => void;
   onSourceChange: (value: string) => void;
+  /** Field the cover still of a clip is written back into. */
+  coverKey?: string;
 }) {
+  /* An Instagram Reel card is vertical; a YouTube film card is horizontal.
+     The cropper locks the upload to whichever the source keeps. */
+  const platform = source === 'instagram' ? 'instagram' : 'youtube';
   /* Accepted types for each input, matching what the API will really accept. */
   const IMAGE_ACCEPT =
     'image/jpeg,image/png,image/webp,image/avif,image/gif,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.avif,.gif,.heic,.heif';
@@ -708,7 +724,8 @@ function MediaSourceField({
           value={image}
           onChange={value => onChange('image', value)}
           error={errors.image}
-          hint="JPG, PNG, WebP, AVIF, GIF, or an iPhone HEIC/HEIF photo — the HEIC is converted to JPEG automatically."
+          slot={platform === 'instagram' ? 'instagram' : 'youtube'}
+          hint="JPG, PNG, WebP, AVIF, GIF, or an iPhone HEIC/HEIF photo — the HEIC is converted to JPEG automatically. Every upload is framed to the card shape above."
         />
       ) : null}
 
@@ -722,7 +739,10 @@ function MediaSourceField({
             value={video}
             onChange={value => onChange('video', value)}
             error={errors.video}
-            hint="MP4, MOV, M4V or WebM. iPhone MOV files are transcoded to browser-compatible MP4 (H.264/AAC) — the original is kept."
+            slot={platform === 'instagram' ? 'instagram' : 'youtube'}
+            posterKey={coverKey}
+            onSibling={onChange}
+            hint="MP4, MOV, M4V or WebM. iPhone MOV files are transcoded to browser-compatible MP4 (H.264/AAC) — the original is kept. The clip is cropped to the card shape, and the frame you pick becomes the cover."
           />
           <UploadField
             id={`${id}-cover`}
@@ -731,8 +751,9 @@ function MediaSourceField({
             value={cover}
             onChange={value => onChange('cover', value)}
             error={errors.cover}
-            required
-            hint="Shown before the video plays. JPG, PNG, WebP, AVIF or an iPhone HEIC photo."
+            required={video ? false : true}
+            slot={platform === 'instagram' ? 'instagram' : 'youtube'}
+            hint="Shown before the video plays. Leave it out when the clip provides one. JPG, PNG, WebP, AVIF or an iPhone HEIC photo."
           />
         </>
       ) : null}
@@ -772,7 +793,10 @@ function UploadField({
   onChange,
   error,
   hint,
-  required
+  required,
+  slot = 'gallery',
+  posterKey,
+  onSibling
 }: {
   id: string;
   label: string;
@@ -782,11 +806,22 @@ function UploadField({
   error?: string;
   hint?: string;
   required?: boolean;
+  slot?: string;
+  /** Field key that receives the cover still taken from a clip. */
+  posterKey?: string;
+  /** Writes to a sibling field, used by `posterKey`. */
+  onSibling?: (key: string, value: string) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [percent, setPercent] = useState<number | null>(null);
   const [problem, setProblem] = useState('');
   const [warning, setWarning] = useState('');
+  /* A chosen file waits here for the framing window — nothing is uploaded
+     until the administrator has said what part of it to keep. */
+  const [pending, setPending] = useState<File | null>(null);
+  const [cropOpen, setCropOpen] = useState(false);
+  /* The cover still taken from a clip, reported by the framing result. */
+  const [poster, setPoster] = useState('');
 
   const isVideo = /\/video$/.test(id) || /video/i.test(label);
   const busyLabel = busy
@@ -795,35 +830,37 @@ function UploadField({
       : isVideo
         ? 'Uploading and converting…'
         : 'Uploading…'
-    : `Choose ${isVideo ? 'a video' : 'an image'}`;
+    : `Choose and frame ${isVideo ? 'a video' : 'an image'}`;
 
-  const onFile = async (file: File | undefined) => {
+  const onFile = (file: File | undefined) => {
     if (!file) return;
     setProblem('');
     setWarning('');
-    setBusy(true);
-    setPercent(0);
+    setPending(file);
+  };
 
-    try {
-      const result = await uploadFile(file, progress => setPercent(progress.percent));
-
-      /* The API reports whether a browser can actually play or show what it
-         stored. Surface that instead of pretending it is fine. */
-      if (!result.playable) setWarning(result.warning || 'This file may not display in every browser.');
-      else if (result.converted) {
-        setWarning(
-          result.kind === 'video'
-            ? `Converted to MP4 (H.264/AAC) so it plays in the browser. Original kept at ${result.original}.`
-            : 'iPhone photo converted to JPEG so it displays in the browser. Original kept.'
-        );
-      }
-      onChange(result.path);
-    } catch (err) {
-      setProblem(err instanceof ApiError ? err.message : 'The upload failed.');
-    } finally {
-      setBusy(false);
-      setPercent(null);
+  /* Called by the cropper once the file is framed and stored. */
+  const onFramed = (result: CropResult) => {
+    setPending(null);
+    setCropOpen(false);
+    onChange(result.path);
+    if (result.poster) {
+      setPoster(result.poster);
+      onChangePoster(result.poster);
     }
+    if (result.warning) setWarning(result.warning);
+    else if (result.width && result.height) {
+      setWarning(
+        `Framed to ${result.shape} (${result.width} × ${result.height}).${
+          result.poster ? ' A cover frame was taken from the clip.' : ''
+        }`
+      );
+    }
+  };
+
+  /* The poster has nowhere to go unless the field was given a sibling key. */
+  const onChangePoster = (value: string) => {
+    if (posterKey) onSibling?.(posterKey, value);
   };
 
   return (
@@ -834,7 +871,7 @@ function UploadField({
       </label>
 
       <div className="media-a__row">
-        <MediaPreview value={value} label={label} />
+        <MediaPreview value={value} label={label} poster={poster} />
         <div className="media-a__body">
           <TextInput
             id={id}
@@ -853,6 +890,11 @@ function UploadField({
             />
             <span>{busyLabel}</span>
           </label>
+          {value ? (
+            <Button variant="ghost" size="sm" onClick={() => setCropOpen(true)} disabled={busy}>
+              Change the framing
+            </Button>
+          ) : null}
           {busy && percent !== null ? (
             <span className="media-a__progress" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
               <span className="media-a__progress-bar" style={{ width: `${percent}%` }} />
@@ -865,18 +907,41 @@ function UploadField({
       {problem ? <p className="field-a__error">{problem}</p> : null}
       {warning ? <p className="field-a__hint field-a__hint--warn">{warning}</p> : null}
       {hint && !warning ? <p className="field-a__hint">{hint}</p> : null}
+
+      {pending ? (
+        <MediaCropper
+          purpose={slot}
+          file={pending}
+          kind={isVideo ? 'video' : 'image'}
+          label={label}
+          onResult={onFramed}
+          onCancel={() => setPending(null)}
+        />
+      ) : null}
+
+      {cropOpen && value ? (
+        <MediaCropper
+          purpose={slot}
+          source={value}
+          kind={isVideo ? 'video' : 'image'}
+          label={label}
+          open={cropOpen}
+          onResult={onFramed}
+          onCancel={() => setCropOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }
 
 /** A small preview that shows an image, or the cover/poster of a video. */
-function MediaPreview({ value, label }: { value: string; label: string }) {
+function MediaPreview({ value, label, poster = '' }: { value: string; label: string; poster?: string }) {
   const isVideo = /\.(mp4|mov|m4v|webm)$/i.test(value);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => setFailed(false), [value]);
 
-  if (!value || failed) {
+  if (!value && !poster) {
     return (
       <span className="media-a__thumb media-a__thumb--empty" role="img" aria-label={`${label}: nothing selected yet`}>
         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -886,9 +951,12 @@ function MediaPreview({ value, label }: { value: string; label: string }) {
     );
   }
 
+  /* A clip shows the frame the administrator picked out of it — the same
+     still the site will show before playback — rather than a generic icon. */
   if (isVideo) {
     return (
       <span className="media-a__thumb media-a__thumb--video" role="img" aria-label={`${label}: ${value}`}>
+        {poster ? <img className="media-a__thumb-img" src={poster} alt="" loading="lazy" /> : null}
         <span className="media-a__thumb-badge">VIDEO</span>
       </span>
     );
@@ -897,7 +965,7 @@ function MediaPreview({ value, label }: { value: string; label: string }) {
   return (
     <img
       className="media-a__thumb"
-      src={value}
+      src={value || poster}
       alt={`${label} preview`}
       loading="lazy"
       onError={() => setFailed(true)}
@@ -915,7 +983,8 @@ function MediaField({
   hint,
   error,
   value,
-  onChange
+  onChange,
+  slot = 'gallery'
 }: {
   id: string;
   label: string;
@@ -923,21 +992,29 @@ function MediaField({
   error?: string;
   value: string;
   onChange: (value: string) => void;
+  slot?: string;
 }) {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState('');
+  const [pending, setPending] = useState<File | null>(null);
+  const [cropOpen, setCropOpen] = useState(false);
+  const [warning, setWarning] = useState('');
 
-  const onFile = async (file: File | undefined) => {
+  const onFile = (file: File | undefined) => {
     if (!file) return;
     setUploadError('');
-    setUploading(true);
-    try {
-      const result = await uploadImage(file);
-      onChange(result.path);
-    } catch (err) {
-      setUploadError(err instanceof ApiError ? err.message : 'The image could not be uploaded.');
-    } finally {
-      setUploading(false);
+    setWarning('');
+    /* The file is held, not uploaded: the framing window decides the shape. */
+    setPending(file);
+  };
+
+  const onFramed = (result: CropResult) => {
+    setPending(null);
+    setCropOpen(false);
+    onChange(result.path);
+    if (result.warning) setWarning(result.warning);
+    else if (result.width && result.height) {
+      setWarning(`Framed to ${result.shape} (${result.width} × ${result.height}).`);
     }
   };
 
@@ -960,14 +1037,41 @@ function MediaField({
               type="file"
               accept="image/*"
               onChange={event => onFile(event.target.files?.[0])}
+              disabled={uploading || Boolean(pending)}
             />
             <span>{uploading ? 'Uploading…' : 'Upload an image'}</span>
           </label>
+          {value ? (
+            <Button variant="ghost" size="sm" onClick={() => setCropOpen(true)}>
+              Change the framing
+            </Button>
+          ) : null}
         </div>
       </div>
       {error ? <p className="field-a__error">{error}</p> : null}
       {uploadError ? <p className="field-a__error">{uploadError}</p> : null}
-      {hint ? <p className="field-a__hint">{hint}</p> : null}
+      {warning ? <p className="field-a__hint field-a__hint--warn">{warning}</p> : null}
+      {hint && !warning ? <p className="field-a__hint">{hint}</p> : null}
+
+      {pending ? (
+        <MediaCropper
+          purpose={slot}
+          file={pending}
+          label={label}
+          onResult={onFramed}
+          onCancel={() => setPending(null)}
+        />
+      ) : null}
+
+      {cropOpen && value ? (
+        <MediaCropper
+          purpose={slot}
+          source={value}
+          label={label}
+          onResult={onFramed}
+          onCancel={() => setCropOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }

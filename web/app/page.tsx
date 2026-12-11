@@ -9,6 +9,7 @@ import Gallery from '@/components/site/Gallery';
 import Reviews, { AddReview } from '@/components/site/Reviews';
 import { SocialGrid } from '@/components/site/Social';
 import { MediaFigure, SectionHead, SplitHeading } from '@/components/site/Bits';
+import MembershipModal from '@/components/site/MembershipModal';
 
 export const metadata: Metadata = {
   title: 'GYMBOXX Reloaded — Premium Gym in Okhla',
@@ -27,6 +28,11 @@ const EQUIPMENT_SLOTS = ['floor', 'dumbbells', 'barbell', 'bench', 'kettlebell',
 export default async function HomePage() {
   const site = await getSiteData();
   const { content, offers, trainers, gallery, social, equipment, reviews } = site;
+
+  /* Placeholder profiles are never published. A trainer record is only shown
+     once it carries the real person — so the section hides itself until then
+     rather than introducing "Trainer 01". */
+  const team = trainers.filter(trainer => !trainer.isPlaceholder);
 
   return (
     <SiteShell offers={offers} content={content} links={HOME_LINKS}>
@@ -149,20 +155,22 @@ export default async function HomePage() {
         </section>
 
         {/* ----------------------------------------------- 03 equipment */}
-        <section className="section equipment" id="equipment" aria-labelledby="equipment-title">
-          <div className="wrap">
-            <SectionHead label={content.equipment.label} note={content.equipment.note} />
+        {equipment.length ? (
+          <section className="section equipment" id="equipment" aria-labelledby="equipment-title">
+            <div className="wrap">
+              <SectionHead label={content.equipment.label} note={content.equipment.note} />
 
-            <div className="equipment__head">
-              <SplitHeading lines={content.equipment.heading} italicLine={content.equipment.italicLine} id="equipment-title" />
-              <p className="equipment__note" data-reveal style={{ '--d': 1 } as React.CSSProperties}>
-                {content.equipment.noteBody}
-              </p>
-            </div>
+              <div className="equipment__head">
+                <SplitHeading lines={content.equipment.heading} italicLine={content.equipment.italicLine} id="equipment-title" />
+                {content.equipment.noteBody ? (
+                  <p className="equipment__note" data-reveal style={{ '--d': 1 } as React.CSSProperties}>
+                    {content.equipment.noteBody}
+                  </p>
+                ) : null}
+              </div>
 
-            <div className="equipment__grid">
-              {equipment.length ? (
-                equipment.map((item, index) => (
+              <div className="equipment__grid">
+                {equipment.map((item, index) => (
                   <figure
                     className={`eq eq--${EQUIPMENT_SLOTS[index % EQUIPMENT_SLOTS.length]}`}
                     data-reveal
@@ -178,63 +186,64 @@ export default async function HomePage() {
                       <em>{item.subtitle}</em>
                     </figcaption>
                   </figure>
-                ))
-              ) : (
-                <div className="empty-state">
-                  <span className="empty-state__title">No equipment listed yet</span>
-                  <p className="empty-state__body">
-                    Equipment is added in the admin panel. Each item uses its own photograph.
-                  </p>
-                </div>
-              )}
-            </div>
+                ))}
+              </div>
 
-            <p className="equipment__fine" data-reveal>
-              {content.equipment.fine}
-            </p>
-          </div>
-        </section>
+              {content.equipment.fine ? (
+                <p className="equipment__fine" data-reveal>
+                  {content.equipment.fine}
+                </p>
+              ) : null}
+            </div>
+          </section>
+        ) : null}
 
         {/* ------------------------------------------------- 04 trainers */}
-        <section className="section trainers" id="trainers" aria-labelledby="trainers-title">
-          <div className="wrap">
-            <SectionHead label={content.trainers.label} note={content.trainers.note} />
+        {team.length ? (
+          <section className="section trainers" id="trainers" aria-labelledby="trainers-title">
+            <div className="wrap">
+              <SectionHead label={content.trainers.label} note={content.trainers.note} />
 
-            <div className="trainers__head">
-              <SplitHeading lines={content.trainers.heading} italicLine={content.trainers.italicLine} id="trainers-title" />
-              <p className="trainers__intro" data-reveal style={{ '--d': 1 } as React.CSSProperties}>
-                {content.trainers.intro}
-              </p>
+              <div className="trainers__head">
+                <SplitHeading lines={content.trainers.heading} italicLine={content.trainers.italicLine} id="trainers-title" />
+                <p className="trainers__intro" data-reveal style={{ '--d': 1 } as React.CSSProperties}>
+                  {content.trainers.intro}
+                </p>
+              </div>
+
+              <TrainersCarousel trainers={team} intro={content.trainers.hint} />
             </div>
-
-            <TrainersCarousel trainers={trainers} intro={content.trainers.hint} />
-          </div>
-        </section>
+          </section>
+        ) : null}
 
         {/* -------------------------------------------------- 05 gallery */}
-        <section className="section gallery" id="gallery" aria-labelledby="gallery-title">
-          <div className="wrap">
-            <SectionHead label={content.gallery.label} note={content.gallery.note} />
+        {gallery.length ? (
+          <section className="section gallery" id="gallery" aria-labelledby="gallery-title">
+            <div className="wrap">
+              <SectionHead label={content.gallery.label} note={content.gallery.note} />
 
-            <div className="gallery__head">
-              <SplitHeading lines={content.gallery.heading} italicLine={content.gallery.italicLine} id="gallery-title" />
-              <p className="gallery__note" data-reveal style={{ '--d': 1 } as React.CSSProperties}>
-                {content.gallery.noteBody}
-              </p>
+              <div className="gallery__head">
+                <SplitHeading lines={content.gallery.heading} italicLine={content.gallery.italicLine} id="gallery-title" />
+                <p className="gallery__note" data-reveal style={{ '--d': 1 } as React.CSSProperties}>
+                  {content.gallery.noteBody}
+                </p>
+              </div>
+
+              <Gallery
+                items={gallery}
+                tileNumber={content.gallery.tileNumber}
+                tileLines={content.gallery.tileLines}
+                tileFoot={content.gallery.tileFoot}
+              />
+
+              {content.gallery.fine ? (
+                <p className="gallery__fine" data-reveal>
+                  {content.gallery.fine}
+                </p>
+              ) : null}
             </div>
-
-            <Gallery
-              items={gallery}
-              tileNumber={content.gallery.tileNumber}
-              tileLines={content.gallery.tileLines}
-              tileFoot={content.gallery.tileFoot}
-            />
-
-            <p className="gallery__fine" data-reveal>
-              {content.gallery.fine}
-            </p>
-          </div>
-        </section>
+          </section>
+        ) : null}
 
         {/* -------------------------------------------------- 06 reviews */}
         <section className="section reviews" id="reviews" aria-labelledby="reviews-title">
@@ -245,8 +254,12 @@ export default async function HomePage() {
               <div className="reviews__intro">
                 <SplitHeading lines={content.reviews.heading} italicLine={content.reviews.italicLine} id="reviews-title" />
                 <div className="reviews__note" data-reveal style={{ '--d': 1 } as React.CSSProperties}>
-                  <p dangerouslySetInnerHTML={{ __html: content.reviews.noteBody }} />
-                  <p dangerouslySetInnerHTML={{ __html: content.reviews.noteBody2 }} />
+                  {content.reviews.noteBody ? (
+                    <p dangerouslySetInnerHTML={{ __html: content.reviews.noteBody }} />
+                  ) : null}
+                  {content.reviews.noteBody2 ? (
+                    <p dangerouslySetInnerHTML={{ __html: content.reviews.noteBody2 }} />
+                  ) : null}
                 </div>
                 <svg className="reviews__asterisk" aria-hidden="true" viewBox="0 0 24 24">
                   <use href="#i-asterisk" />
@@ -262,87 +275,94 @@ export default async function HomePage() {
         </section>
 
         {/* --------------------------------------------------- 07 social */}
-        <section className="section social" id="social" aria-labelledby="social-title">
-          <div className="wrap">
-            <SectionHead label={content.social.label} note={content.social.note} />
+        {social.instagram.length || social.youtube.length || content.site.instagram || content.site.youtube ? (
+          <section className="section social" id="social" aria-labelledby="social-title">
+            <div className="wrap">
+              <SectionHead label={content.social.label} note={content.social.note} />
 
-            <div className="social__head">
-              <SplitHeading lines={content.social.heading} italicLine={content.social.italicLine} id="social-title" />
-              <p className="social__note" data-reveal style={{ '--d': 1 } as React.CSSProperties}>
-                {content.social.noteBody}
-              </p>
-            </div>
+              <div className="social__head">
+                <SplitHeading lines={content.social.heading} italicLine={content.social.italicLine} id="social-title" />
+                {content.social.noteBody ? (
+                  <p className="social__note" data-reveal style={{ '--d': 1 } as React.CSSProperties}>
+                    {content.social.noteBody}
+                  </p>
+                ) : null}
+              </div>
 
-            <div className="social__body">
-              <section className="channel channel--ig" aria-labelledby="channel-ig">
-                <div className="channel__head">
-                  <span className="channel__icon">
-                    <svg className="icon" aria-hidden="true">
-                      <use href="#i-instagram" />
-                    </svg>
-                  </span>
-                  <h3 id="channel-ig">
-                    Instagram <span>/ Reels</span>
-                  </h3>
-                  <span className="channel__count">{String(social.instagram.length).padStart(2, '0')}</span>
-                </div>
-                <SocialGrid items={social.instagram} />
-              </section>
+              <div className="social__body">
+                {social.instagram.length ? (
+                  <section className="channel channel--ig" aria-labelledby="channel-ig">
+                    <div className="channel__head">
+                      <span className="channel__icon">
+                        <svg className="icon" aria-hidden="true">
+                          <use href="#i-instagram" />
+                        </svg>
+                      </span>
+                      <h3 id="channel-ig">
+                        Instagram <span>/ Reels</span>
+                      </h3>
+                      <span className="channel__count">{String(social.instagram.length).padStart(2, '0')}</span>
+                    </div>
+                    <SocialGrid items={social.instagram} />
+                  </section>
+                ) : null}
 
-              <section className="channel channel--yt" aria-labelledby="channel-yt">
-                <div className="channel__head">
-                  <span className="channel__icon">
-                    <svg className="icon" aria-hidden="true">
-                      <use href="#i-youtube" />
-                    </svg>
-                  </span>
-                  <h3 id="channel-yt">
-                    YouTube <span>/ Films</span>
-                  </h3>
-                  <span className="channel__count">{String(social.youtube.length).padStart(2, '0')}</span>
-                </div>
-                <SocialGrid items={social.youtube} />
-                <p className="channel__foot">Full sessions, form breakdowns and the occasional quiet rep.</p>
-              </section>
-            </div>
+                {social.youtube.length ? (
+                  <section className="channel channel--yt" aria-labelledby="channel-yt">
+                    <div className="channel__head">
+                      <span className="channel__icon">
+                        <svg className="icon" aria-hidden="true">
+                          <use href="#i-youtube" />
+                        </svg>
+                      </span>
+                      <h3 id="channel-yt">
+                        YouTube <span>/ Films</span>
+                      </h3>
+                      <span className="channel__count">{String(social.youtube.length).padStart(2, '0')}</span>
+                    </div>
+                    <SocialGrid items={social.youtube} />
+                  </section>
+                ) : null}
+              </div>
 
-            <p className="social__fine" data-reveal>
-              {content.social.foot}
-            </p>
-
-            <div className="social__links" data-reveal>
-              <span className="social__links-label">Follow the room</span>
-              {content.site.instagram ? (
-                <a className="social__follow" href={content.site.instagram} target="_blank" rel="noopener">
-                  <svg className="icon" aria-hidden="true">
-                    <use href="#i-instagram" />
-                  </svg>
-                  <span>Instagram</span>
-                  <em>{content.site.instagramHandle}</em>
-                  <svg className="icon social__follow-arrow" aria-hidden="true">
-                    <use href="#i-arrow" />
-                  </svg>
-                </a>
+              {content.social.foot ? (
+                <p className="social__fine" data-reveal>
+                  {content.social.foot}
+                </p>
               ) : null}
-              {content.site.youtube ? (
-                <a className="social__follow" href={content.site.youtube} target="_blank" rel="noopener">
-                  <svg className="icon" aria-hidden="true">
-                    <use href="#i-youtube" />
-                  </svg>
-                  <span>YouTube</span>
-                  <em>Channel</em>
-                  <svg className="icon social__follow-arrow" aria-hidden="true">
-                    <use href="#i-arrow" />
-                  </svg>
-                </a>
-              ) : (
-                <span className="pending-link">
-                  YouTube <em>Channel link to be added</em>
-                </span>
-              )}
+
+              {content.site.instagram || content.site.youtube ? (
+                <div className="social__links" data-reveal>
+                  <span className="social__links-label">Follow the room</span>
+                  {content.site.instagram ? (
+                    <a className="social__follow" href={content.site.instagram} target="_blank" rel="noopener">
+                      <svg className="icon" aria-hidden="true">
+                        <use href="#i-instagram" />
+                      </svg>
+                      <span>Instagram</span>
+                      {content.site.instagramHandle ? <em>{content.site.instagramHandle}</em> : null}
+                      <svg className="icon social__follow-arrow" aria-hidden="true">
+                        <use href="#i-arrow" />
+                      </svg>
+                    </a>
+                  ) : null}
+                  {content.site.youtube ? (
+                    <a className="social__follow" href={content.site.youtube} target="_blank" rel="noopener">
+                      <svg className="icon" aria-hidden="true">
+                        <use href="#i-youtube" />
+                      </svg>
+                      <span>YouTube</span>
+                      <em>Channel</em>
+                      <svg className="icon social__follow-arrow" aria-hidden="true">
+                        <use href="#i-arrow" />
+                      </svg>
+                    </a>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
-          </div>
-        </section>
+          </section>
+        ) : null}
 
         {/* ---------------------------------------------- 08 membership */}
         <section className="section membership" id="membership" aria-labelledby="membership-title">
@@ -357,28 +377,24 @@ export default async function HomePage() {
                 </p>
 
                 <div className="membership__actions" data-reveal style={{ '--d': 2 } as React.CSSProperties}>
-                  <a
-                    className="btn btn--lime"
-                    href={`mailto:${content.site.email}?subject=GYMBOXX%20Reloaded%20—%20membership%20details`}
-                  >
-                    <span>{content.membership.ctaPrimary}</span>
-                    <span className="btn__icon" aria-hidden="true">
-                      <svg className="icon">
-                        <use href="#i-arrow" />
-                      </svg>
-                    </span>
-                  </a>
-                  <a
-                    className="btn btn--ghost"
-                    href={`mailto:${content.site.email}?subject=GYMBOXX%20Reloaded%20—%20trial%20session`}
-                  >
-                    <span>{content.membership.ctaSecondary}</span>
-                    <span className="btn__icon" aria-hidden="true">
-                      <svg className="icon">
-                        <use href="#i-arrow" />
-                      </svg>
-                    </span>
-                  </a>
+                  <MembershipModal
+                    tiers={content.membership.tiers ?? []}
+                    gymEmail={content.site.email}
+                    label={content.membership.ctaPrimary}
+                  />
+                  {content.site.email ? (
+                    <a
+                      className="btn btn--ghost"
+                      href={`mailto:${content.site.email}?subject=GYMBOXX%20Reloaded%20—%20trial%20session`}
+                    >
+                      <span>{content.membership.ctaSecondary}</span>
+                      <span className="btn__icon" aria-hidden="true">
+                        <svg className="icon">
+                          <use href="#i-arrow" />
+                        </svg>
+                      </span>
+                    </a>
+                  ) : null}
                 </div>
 
                 <ul className="membership__benefits" data-reveal style={{ '--d': 3 } as React.CSSProperties}>
@@ -390,15 +406,13 @@ export default async function HomePage() {
                   ))}
                 </ul>
 
-                <p className="membership__fine">{content.membership.fine}</p>
+                {content.membership.fine ? (
+                  <p className="membership__fine">{content.membership.fine}</p>
+                ) : null}
               </div>
 
               <div className="membership__visual" data-reveal style={{ '--d': 1 } as React.CSSProperties}>
-                <div
-                  className="pass"
-                  role="img"
-                  aria-label="Membership pass mock-up: member name, plan and validity all marked to be confirmed."
-                >
+                <div className="pass" role="img" aria-label="GYMBOXX Reloaded membership card">
                   <span className="pass__slot" aria-hidden="true" />
                   <div className="pass__top">
                     <span className="pass__brand">
@@ -407,20 +421,16 @@ export default async function HomePage() {
                     <span className="pass__type">Member pass</span>
                   </div>
                   <div className="pass__body">
-                    <span className="pass__label">Member</span>
-                    <span className="pass__name">Name to be added</span>
+                    <span className="pass__label">Access</span>
+                    <span className="pass__name">All areas</span>
                     <div className="pass__rows">
                       <div>
-                        <span>Plan</span>
-                        <strong>To be confirmed</strong>
-                      </div>
-                      <div>
-                        <span>Valid</span>
-                        <strong>To be confirmed</strong>
-                      </div>
-                      <div>
-                        <span>Access</span>
+                        <span>Floor</span>
                         <strong>{content.site.location}</strong>
+                      </div>
+                      <div>
+                        <span>Membership</span>
+                        <strong>On request</strong>
                       </div>
                     </div>
                   </div>
@@ -436,7 +446,6 @@ export default async function HomePage() {
                     </g>
                   </svg>
                 </div>
-                <p className="membership__pass-note">Pass visual / not a live membership card</p>
               </div>
             </div>
           </div>
@@ -459,25 +468,29 @@ export default async function HomePage() {
                   {content.join.copy}
                 </p>
                 <div className="join__actions" data-reveal style={{ '--d': 2 } as React.CSSProperties}>
-                  <a
-                    className="btn btn--ink"
-                    href={`mailto:${content.site.email}?subject=GYMBOXX%20Reloaded%20—%20membership%20enquiry`}
-                  >
-                    <span>{content.join.ctaPrimary}</span>
-                    <span className="btn__icon" aria-hidden="true">
-                      <svg className="icon">
-                        <use href="#i-arrow" />
-                      </svg>
-                    </span>
-                  </a>
-                  <a className="btn btn--outline" href={content.site.mapUrl} target="_blank" rel="noopener">
-                    <span>{content.join.ctaSecondary}</span>
-                    <span className="btn__icon" aria-hidden="true">
-                      <svg className="icon">
-                        <use href="#i-arrow" />
-                      </svg>
-                    </span>
-                  </a>
+                  {content.site.email ? (
+                    <a
+                      className="btn btn--ink"
+                      href={`mailto:${content.site.email}?subject=GYMBOXX%20Reloaded%20—%20membership%20enquiry`}
+                    >
+                      <span>{content.join.ctaPrimary}</span>
+                      <span className="btn__icon" aria-hidden="true">
+                        <svg className="icon">
+                          <use href="#i-arrow" />
+                        </svg>
+                      </span>
+                    </a>
+                  ) : null}
+                  {content.site.mapUrl ? (
+                    <a className="btn btn--outline" href={content.site.mapUrl} target="_blank" rel="noopener">
+                      <span>{content.join.ctaSecondary}</span>
+                      <span className="btn__icon" aria-hidden="true">
+                        <svg className="icon">
+                          <use href="#i-arrow" />
+                        </svg>
+                      </span>
+                    </a>
+                  ) : null}
                 </div>
               </div>
 
@@ -488,7 +501,7 @@ export default async function HomePage() {
                       <path id="stampPath" d="M80 14a66 66 0 1 1 0 132 66 66 0 1 1 0-132" />
                     </defs>
                     <text>
-                      <textPath href="#stampPath">GYMBOXX RELOADED · PREMIUM GYM · OKHLA · </textPath>
+                      <textPath href="#stampPath">GYMBOXX RELOADED · OKHLA · </textPath>
                     </text>
                   </svg>
                   <svg className="icon join__stamp-arrow" aria-hidden="true">
@@ -496,39 +509,60 @@ export default async function HomePage() {
                   </svg>
                 </div>
                 <dl className="join__details">
-                  <div>
-                    <dt>Email</dt>
-                    <dd>
-                      <a href={`mailto:${content.site.email}`}>{content.site.email}</a>
-                    </dd>
-                  </div>
+                  {content.site.email ? (
+                    <div>
+                      <dt>Email</dt>
+                      <dd>
+                        <a href={`mailto:${content.site.email}`}>{content.site.email}</a>
+                      </dd>
+                    </div>
+                  ) : null}
                   <div>
                     <dt>Location</dt>
                     <dd>
                       {content.site.location}
-                      <br />
-                      <span>{content.site.address}</span>
+                      {content.site.address ? (
+                        <>
+                          <br />
+                          <span>{content.site.address}</span>
+                        </>
+                      ) : null}
                     </dd>
                   </div>
-                  <div>
-                    <dt>Hours</dt>
-                    <dd>
-                      {content.site.hours}
-                      <br />
-                      <span>{content.site.hoursNote}</span>
-                    </dd>
-                  </div>
+                  {content.site.hours || content.site.hoursNote ? (
+                    <div>
+                      <dt>Hours</dt>
+                      <dd>
+                        {content.site.hours}
+                        {content.site.hoursNote ? (
+                          <>
+                            <br />
+                            <span>{content.site.hoursNote}</span>
+                          </>
+                        ) : null}
+                      </dd>
+                    </div>
+                  ) : null}
                 </dl>
               </aside>
             </div>
 
-            <p className="join__fineprint" data-reveal>
-              {content.join.fineprint}
-            </p>
+            {content.join.fineprint ? (
+              <p className="join__fineprint" data-reveal>
+                {content.join.fineprint}
+              </p>
+            ) : null}
           </div>
-          <div className="join__watermark" aria-hidden="true">
-            GYMBOXX
-          </div>
+          <svg
+            className="join__watermark"
+            viewBox="0 0 1000 170"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <text x="0" y="150" textLength="1000" lengthAdjust="spacingAndGlyphs" vectorEffect="non-scaling-stroke">
+              GYMBOXX
+            </text>
+          </svg>
         </section>
       </main>
     </SiteShell>

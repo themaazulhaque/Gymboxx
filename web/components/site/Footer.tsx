@@ -38,41 +38,43 @@ export default function Footer({ content }: { content: SiteCopy['site'] }) {
               <a href={content.instagram} target="_blank" rel="noopener">
                 Instagram / {content.instagramHandle}
               </a>
-            ) : (
-              <span className="pending-link pending-link--sm">
-                Instagram <em>Link to be added</em>
-              </span>
-            )}
+            ) : null}
             {youtube ? (
               <a href={youtube} target="_blank" rel="noopener">
                 YouTube / channel
               </a>
-            ) : (
-              <span className="pending-link pending-link--sm">
-                YouTube <em>Link to be added</em>
-              </span>
-            )}
-            <a href={`mailto:${content.email}`}>{content.email}</a>
+            ) : null}
+            {content.email ? <a href={`mailto:${content.email}`}>{content.email}</a> : null}
           </div>
 
           <div className="footer__col">
             <h2>Visit</h2>
             <p>
               {content.location}
-              <br />
-              <span>{content.address}</span>
+              {content.address ? (
+                <>
+                  <br />
+                  <span>{content.address}</span>
+                </>
+              ) : null}
             </p>
-            <p>
-              {content.hours}
-              <br />
-              <span>{content.hoursNote}</span>
-            </p>
+            {content.hours || content.hoursNote ? (
+              <p>
+                {content.hours}
+                {content.hoursNote ? (
+                  <>
+                    <br />
+                    <span>{content.hoursNote}</span>
+                  </>
+                ) : null}
+              </p>
+            ) : null}
           </div>
         </div>
 
         <div className="footer__bottom">
           <p>© {new Date().getFullYear()} {content.name}. All rights reserved.</p>
-          <p className="footer__note">{content.footerNote}</p>
+          {content.footerNote ? <p className="footer__note">{content.footerNote}</p> : null}
           <Link className="footer__top-link" href="/#home">
             Back to top
             <svg className="icon" aria-hidden="true">

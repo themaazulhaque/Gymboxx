@@ -3,6 +3,17 @@
 import { useEffect, useRef } from 'react';
 import type { Offer } from '@/lib/types';
 
+/* The ticker is built as markup strings so the loop can measure real font
+   metrics — any label interpolated into innerHTML must be escaped first. */
+const HTML_ESCAPES: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;'
+};
+const escapeHtml = (value: string) => value.replace(/[&<>"']/g, char => HTML_ESCAPES[char]);
+
 /**
  * The announcement ticker.
  *
@@ -25,7 +36,7 @@ export default function OffersStrip({ offers }: { offers: Offer[] }) {
 
     const markup = (item: Offer) => `
       <li class="offers__item${item.tone === 'lime' ? ' offers__item--lime' : ''}">
-        ${item.tone === 'lime' ? '' : '<span class="offers__star" aria-hidden="true">✳</span>'}<span>${item.label}</span>
+        ${item.tone === 'lime' ? '' : '<span class="offers__star" aria-hidden="true">✳</span>'}<span>${escapeHtml(item.label)}</span>
       </li>`;
 
     const measure = () => {
@@ -91,24 +102,11 @@ export default function OffersStrip({ offers }: { offers: Offer[] }) {
   }, [offers]);
 
   if (!offers.length) {
-    return (
-      <div className="offers" aria-label="Live offers">
-        <div className="offers__badge">
-          <span className="dot" aria-hidden="true" />
-          Live
-        </div>
-        <div className="offers__viewport">
-          <p className="offers__static">Membership open · Okhla, New Delhi</p>
-        </div>
-        <p className="offers__note" aria-hidden="true">
-          No announcements
-        </p>
-      </div>
-    );
+    return null;
   }
 
   return (
-    <div className="offers" aria-label="Live offers">
+    <div className="offers" aria-label="Announcements">
       <div className="offers__badge">
         <span className="dot" aria-hidden="true" />
         Live
@@ -121,9 +119,6 @@ export default function OffersStrip({ offers }: { offers: Offer[] }) {
           <ul className="offers__group" ref={groupRef} />
         </div>
       </div>
-      <p className="offers__note" aria-hidden="true">
-        Demo messages · no live prices
-      </p>
     </div>
   );
 }

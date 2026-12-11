@@ -8,7 +8,7 @@ export default function AdminTrainersPage() {
     <CollectionManager
       eyebrow="Trainers"
       title="Coaching profiles"
-      lede="Four profiles ship as placeholders. Keep the placeholder wording until the gym confirms a real name, specialism and portrait — nothing here is invented on the gym's behalf."
+      lede="A profile marked as a placeholder is never published — the section stays hidden until the gym confirms a real name, specialism and portrait. Clear the flag once the profile is verified."
       collection="trainers"
       itemName={item => String(item.name || 'profile')}
       emptyBody="The trainers section of the site shows an empty state until a profile exists."

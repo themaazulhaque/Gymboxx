@@ -113,8 +113,23 @@ export interface UploadResult {
   playable: boolean;
   /** True when the API converted the file (HEIC→JPEG, MOV→MP4). */
   converted: boolean;
-  /** The untouched original, when a conversion was made. */
+  /** The untouched original, when a conversion or a crop was made. */
   original: string;
+  /** Full URL of the untouched original, for restoring a crop. */
+  originalUrl: string;
+  /** The cover still taken out of a clip, when one was asked for. */
+  poster: string;
+  posterUrl: string;
+  /** The window inside the original that was kept, each axis 0–1. */
+  crop: { x: number; y: number; w: number; h: number } | null;
+  /** The slot this was framed for — the registry entry that chose the ratio. */
+  purpose: string;
+  /** portrait / landscape / square / wide / panoramic, as the CSS names it. */
+  shape: string;
+  /** width / height of the stored file. */
+  ratio: number;
+  /** True when the stored file is the cropped derivative, not the original. */
+  cropped: boolean;
   warning: string;
   reason?: string;
 }
@@ -141,6 +156,15 @@ export interface EquipmentItem {
   alt: string;
   position: number;
   published: boolean;
+}
+
+/** One pass in the membership quote window — CMS-editable in the admin panel. */
+export interface MembershipTier {
+  name: string;
+  validity: string;
+  price: string;
+  benefits: string[];
+  note: string;
 }
 
 export interface SiteCopy {
@@ -240,6 +264,7 @@ export interface SiteCopy {
     ctaPrimary: string;
     ctaSecondary: string;
     benefits: string[];
+    tiers?: MembershipTier[];
     fine: string;
   };
   join: {

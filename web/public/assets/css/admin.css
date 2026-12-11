@@ -15,9 +15,7 @@
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  background:
-    radial-gradient(900px 620px at 92% -8%, rgba(47, 119, 178, 0.22), transparent 60%),
-    var(--ink);
+  background: var(--ink);
 }
 
 .admin body,
@@ -36,8 +34,7 @@ body:has(.admin) {
   gap: 16px;
   padding: 14px clamp(16px, 3vw, 34px);
   border-bottom: 1px solid var(--line);
-  background: rgba(7, 20, 29, 0.86);
-  backdrop-filter: blur(14px);
+  background: var(--ink);
 }
 
 .admin__brand {
@@ -1391,6 +1388,188 @@ body:has(.admin) {
   color: var(--lime);
 }
 
+/* The cover still a clip provides, shown behind the VIDEO badge. */
+.media-a__thumb-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 11px;
+}
+
+/* ------------------------------------------------------------------ cropper */
+
+/* The universal framing window. It sits inside the admin modal and keeps its
+   own dark surface so the photograph is judged against neutral surroundings
+   rather than the panel chrome. */
+.cropper {
+  display: grid;
+  gap: 16px;
+}
+
+.cropper__lede {
+  max-width: 62ch;
+  font-size: 13px;
+  line-height: 1.6;
+  color: rgba(240, 237, 228, 0.72);
+}
+
+.cropper__stage-wrap {
+  display: grid;
+  gap: 10px;
+}
+
+/* The stage keeps the file's own ratio, and its width is capped by the height
+   limit so the box never becomes wider than the image inside it. Without this
+   the box and the picture drift apart and the percentage crop window stops
+   lining up with what is on screen. */
+.cropper__stage {
+  position: relative;
+  width: min(100%, calc(62vh * var(--frame-ratio, 1)));
+  max-width: 100%;
+  max-height: 62vh;
+  margin-inline: auto;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #061019;
+  user-select: none;
+  touch-action: none;
+}
+
+.cropper__media {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.cropper__loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--mono, 'DM Mono', monospace);
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted-dark);
+}
+
+/* The window itself: a bright frame around the part that will be kept. */
+.cropper__window {
+  position: absolute;
+  box-shadow: 0 0 0 9999px rgba(6, 16, 25, 0.66);
+  outline: 2px solid var(--lime);
+  cursor: move;
+}
+
+.cropper__mask {
+  position: absolute;
+  inset: 0;
+  cursor: move;
+}
+
+/* Thirds guides, so a photograph can be framed deliberately. */
+.cropper__mask::before,
+.cropper__mask::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.cropper__mask::before {
+  background:
+    linear-gradient(to right, transparent 33.2%, rgba(240, 237, 228, 0.28) 33.3%, transparent 33.5%,
+      transparent 66.4%, rgba(240, 237, 228, 0.28) 66.5%, transparent 66.7%);
+}
+
+.cropper__mask::after {
+  background:
+    linear-gradient(to bottom, transparent 33.2%, rgba(240, 237, 228, 0.28) 33.3%, transparent 33.5%,
+      transparent 66.4%, rgba(240, 237, 228, 0.28) 66.5%, transparent 66.7%);
+}
+
+/* Sits fully inside the window's corner. The stage clips what overflows it,
+   so a handle that straddles the window's edge gets clipped and stops
+   answering the pointer. */
+
+
+.cropper__handle svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+}
+
+.cropper__meta {
+  font-family: var(--mono, 'DM Mono', monospace);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted-dark);
+  text-align: center;
+}
+
+/* The live result of the current window, so the crop is seen rather than
+   imagined. The window's percentage drives the background's size and position,
+   which is what makes it show exactly the part that will be kept. */
+.cropper__preview-wrap {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+}
+
+.cropper__preview {
+  /* Height drives the width through the inline aspect ratio, so a 9:16 crop
+     shows a tall thumbnail without stretching the modal down the page. */
+  height: clamp(110px, 20vh, 190px);
+  width: auto;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background-repeat: no-repeat;
+  background-color: #061019;
+}
+
+.cropper__controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  align-items: end;
+}
+
+.cropper__control {
+  display: grid;
+  gap: 6px;
+  min-width: 160px;
+  font-family: var(--mono, 'DM Mono', monospace);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted-dark);
+}
+
+.cropper__control em {
+  font-style: normal;
+  color: var(--lime);
+}
+
+.cropper__control select,
+.cropper__control input[type="range"] {
+  width: 100%;
+}
+
+.cropper__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 /* -------------------------------------------------------------------- login */
 
 .admin--login,
@@ -1584,4 +1763,37 @@ body:has(.admin) {
   html {
     scroll-behavior: auto;
   }
+}
+
+/* ------------------------------------------- membership passes editor */
+
+/* The `tiers` field of ContentEditor — one card per pass, mirroring the
+   order they appear in the public quote window. */
+
+.tiers-a { display: grid; gap: 14px; }
+.tiers-a__card {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(240, 237, 228, 0.03);
+}
+.tiers-a__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font: 400 9px/1 var(--mono);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted-dark);
+}
+.tiers-a__row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 900px) {
+  .tiers-a__row { grid-template-columns: 1fr; }
 }

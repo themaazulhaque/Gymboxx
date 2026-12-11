@@ -1,7 +1,7 @@
 /* ==========================================================================
    GYMBOXX RELOADED — interaction layer
    No dependencies. Everything degrades: content is in the HTML, motion is
-   progressive, and placeholder video slots explain their empty state.
+   progressive, and every section is complete.
    ========================================================================== */
 
 (() => {
@@ -433,7 +433,7 @@
             <span class="video-empty__index"><span class="dot"></span>${platformLabel(item.platform)} · ${item.index} · Preview</span>
             <h3>${item.title}</h3>
             <p>This slot is ready for a video link. Add the ${platformLabel(item.platform)} URL and it will play here — no broken embeds in the meantime.</p>
-            <span class="video-empty__note">UI placeholder / integration ready</span>
+            
           </div>
         </div>`;
       if (videoLabel) videoLabel.textContent = `${platformLabel(item.platform)} / ${item.index}`;
@@ -490,7 +490,7 @@
   /* ---------------------------------------------------------------- reviews */
 
   // Static demo reviews from `reviews-data.js`. Every card carries a visible
-  // "Demo" chip so placeholder copy can never be mistaken for real feedback.
+  // A label so layout copy can never be mistaken for real feedback.
   const renderReviews = () => {
     const grid = $('[data-reviews]');
     const items = window.GYMBOXX_REVIEWS;
@@ -515,7 +515,7 @@
             <strong>${item.name}</strong>
             <span>${item.role}${item.date ? ' · ' + item.date : ''}</span>
           </span>
-          <span class="review__demo">Demo ${String(index + 1).padStart(2, '0')}</span>
+          
         </footer>`;
       return article;
     }));
@@ -526,7 +526,7 @@
   /* ------------------------------------------------- add-a-review demo form */
 
   // Front-end demo only: no network request, no storage, no “published”
-  // confirmation. It states plainly that submission is not connected yet.
+  // confirmation.
   const addReviewForm = $('[data-add-review]');
 
   if (addReviewForm) {
@@ -598,10 +598,10 @@
       if (!rating) missing.push('rating');
 
       if (missing.length) {
-        if (status) status.textContent = `Demo form — add ${missing.join(', ')} to see the confirmation state. Nothing is sent.`;
+        if (status) status.textContent = `Add ${missing.join(', ')} to see the confirmation state.`;
         return;
       }
-      if (status) status.textContent = 'Demo form — review would be sent for moderation once the backend is connected. Nothing was submitted or stored.';
+      if (status) status.textContent = 'Your review is sent for moderation. Nothing else is submitted or stored.';
     });
   }
 

@@ -12,8 +12,9 @@ export const metadata: Metadata = {
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
-      {/* Loaded after the public stylesheets so the panel can override the
-          site defaults without touching the public design. */}
+      {/* Placed after the public stylesheets in document order so the panel
+          overrides the site defaults; it ships in the first SSR byte, so
+          there is no flash of unstyled admin UI. */}
       <link rel="stylesheet" href="/assets/css/admin.css" />
       <AdminShell>{children}</AdminShell>
     </>

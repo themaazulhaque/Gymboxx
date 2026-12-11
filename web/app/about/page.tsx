@@ -70,6 +70,13 @@ export default async function AboutPage() {
     ? (about.philosophyItems as unknown as Principle[])
     : PHILOSOPHY_FALLBACK;
 
+  /* A block only renders once it has something real to say. The founder
+     profile waits for a name; the testimonial wall waits for a post that
+     actually links somewhere. */
+  const founderName = text('founderName');
+  const hasFounder = Boolean(founderName);
+  const memberVoices = testimonials.filter(item => Boolean(item.url));
+
   return (
     <SiteShell
       offers={site.offers}
@@ -115,8 +122,6 @@ export default async function AboutPage() {
                 {site_.name}
                 <span className="sep">/</span>
                 {site_.location}
-                <br />
-                <span className="page-hero__fine">Representative photography / Pexels</span>
               </p>
             </div>
           </div>
@@ -139,13 +144,13 @@ export default async function AboutPage() {
                   <div className="media" data-parallax>
                     <SmartImage
                       src={text('storyImage') || '/assets/img/equipment-dumbbells.jpg'}
-                      alt="Representative photograph: a rack of dumbbells in a gym."
+                      alt="A rack of dumbbells on the training floor."
                       width={1200}
                       height={1800}
                     />
                   </div>
                   <span className="media-tag">
-                    <span>01</span>The tools / representative
+                    <span>01</span>The tools
                   </span>
                 </figure>
               </div>
@@ -166,8 +171,12 @@ export default async function AboutPage() {
                     <dt>Location</dt>
                     <dd>
                       {site_.location}
-                      <br />
-                      <span>{site_.address}</span>
+                      {site_.address ? (
+                        <>
+                          <br />
+                          <span>{site_.address}</span>
+                        </>
+                      ) : null}
                     </dd>
                   </div>
                   <div>
@@ -178,14 +187,20 @@ export default async function AboutPage() {
                       <span>Strength to conditioning</span>
                     </dd>
                   </div>
-                  <div>
-                    <dt>Access</dt>
-                    <dd>
-                      {site_.hours}
-                      <br />
-                      <span>{site_.hoursNote}</span>
-                    </dd>
-                  </div>
+                  {site_.hours || site_.hoursNote ? (
+                    <div>
+                      <dt>Access</dt>
+                      <dd>
+                        {site_.hours}
+                        {site_.hoursNote ? (
+                          <>
+                            <br />
+                            <span>{site_.hoursNote}</span>
+                          </>
+                        ) : null}
+                      </dd>
+                    </div>
+                  ) : null}
                 </dl>
 
                 <Link className="link story__link" href="/#training" data-reveal style={{ '--d': 4 } as React.CSSProperties}>
@@ -236,118 +251,112 @@ export default async function AboutPage() {
         </section>
 
         {/* -------------------------------------------------- founder */}
-        <section className="section founder" id="founder" aria-labelledby="founder-title">
-          <div className="wrap">
-            <SectionHead label={text('founderLabel')} note={text('founderNote')} />
+        {hasFounder ? (
+          <section className="section founder" id="founder" aria-labelledby="founder-title">
+            <div className="wrap">
+              <SectionHead label={text('founderLabel')} note={text('founderNote')} />
 
-            <div className="founder__grid">
-              <figure className="founder__media" data-reveal>
-                <div className="media" data-parallax>
-                  <SmartImage
-                    src={text('founderImage')}
-                    alt="Representative portrait: a man in a black coach polo standing in a gym."
-                    width={1200}
-                    height={1800}
+              <div className="founder__grid">
+                <figure className="founder__media" data-reveal>
+                  <div className="media" data-parallax>
+                    <SmartImage
+                      src={text('founderImage')}
+                      alt={founderName}
+                      width={1200}
+                      height={1800}
+                    />
+                  </div>
+                  {text('founderCaption') ? (
+                    <figcaption className="founder__cap">{text('founderCaption')}</figcaption>
+                  ) : null}
+                  <span className="founder__index" aria-hidden="true">
+                    F / 01
+                  </span>
+                </figure>
+
+                <div className="founder__body">
+                  <div className="founder__meta" data-reveal>
+                    <span>Founder / {founderName}</span>
+                  </div>
+
+                  <SplitHeading
+                    lines={lines('founderQuote')}
+                    italicLine={lines('founderQuote').length - 1}
+                    id="founder-title"
                   />
+                  {text('founderRole') ? (
+                    <p className="founder__role" data-reveal style={{ '--d': 2 } as React.CSSProperties}>
+                      {text('founderRole')}
+                    </p>
+                  ) : null}
+
+                  {text('founderMessage1') || text('founderMessage2') ? (
+                    <div className="founder__message" data-reveal style={{ '--d': 3 } as React.CSSProperties}>
+                      {text('founderMessage1') ? <p>{text('founderMessage1')}</p> : null}
+                      {text('founderMessage2') ? <p>{text('founderMessage2')}</p> : null}
+                    </div>
+                  ) : null}
+
+                  {text('founderStory') || text('founderVision') ? (
+                    <div className="founder__blocks">
+                      {text('founderStory') ? (
+                        <article data-reveal>
+                          <h3>Story</h3>
+                          <p>{text('founderStory')}</p>
+                        </article>
+                      ) : null}
+                      {text('founderVision') ? (
+                        <article data-reveal style={{ '--d': 1 } as React.CSSProperties}>
+                          <h3>Vision</h3>
+                          <p>{text('founderVision')}</p>
+                        </article>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </div>
-                <figcaption className="founder__cap">{text('founderCaption')}</figcaption>
-                <span className="founder__index" aria-hidden="true">
-                  F / 01
-                </span>
-              </figure>
-
-              <div className="founder__body">
-                <div className="founder__meta" data-reveal>
-                  <span>Founder / name to be added</span>
-                  <span className="chip chip--dark">Draft copy</span>
-                </div>
-
-                <SplitHeading
-                  lines={lines('founderQuote')}
-                  italicLine={lines('founderQuote').length - 1}
-                  id="founder-title"
-                />
-                <p className="founder__role" data-reveal style={{ '--d': 2 } as React.CSSProperties}>
-                  {text('founderRole')}
-                </p>
-
-                <div className="founder__message" data-reveal style={{ '--d': 3 } as React.CSSProperties}>
-                  <p>{text('founderMessage1')}</p>
-                  <p>{text('founderMessage2')}</p>
-                </div>
-
-                <div className="founder__blocks">
-                  <article data-reveal>
-                    <h3>Story</h3>
-                    <p>{text('founderStory')}</p>
-                  </article>
-                  <article data-reveal style={{ '--d': 1 } as React.CSSProperties}>
-                    <h3>Vision</h3>
-                    <p>{text('founderVision')}</p>
-                  </article>
-                </div>
-
-                <p className="founder__fine" data-reveal style={{ '--d': 2 } as React.CSSProperties}>
-                  Draft copy. Founder name, role, portrait and history must be verified and replaced before
-                  launch.
-                </p>
               </div>
             </div>
-          </div>
-        </section>
+          </section>
+        ) : null}
 
         {/* -------------------------------------------------- voices */}
-        <section className="section voices" id="voices" aria-labelledby="voices-title">
-          <div className="wrap">
-            <SectionHead label={text('voicesLabel')} note={text('voicesNote')} />
+        {memberVoices.length ? (
+          <section className="section voices" id="voices" aria-labelledby="voices-title">
+            <div className="wrap">
+              <SectionHead label={text('voicesLabel')} note={text('voicesNote')} />
 
-            <div className="voices__head">
-              <SplitHeading
-                lines={lines('voicesHeading')}
-                italicLine={number('voicesItalicLine', 1)}
-                id="voices-title"
-              />
-              <p className="voices__note" data-reveal style={{ '--d': 1 } as React.CSSProperties}>
-                {text('voicesNoteBody')}
-              </p>
-            </div>
-
-            <div className="voices__grid" data-testimonials>
-              {testimonials.length ? (
-                <TestimonialGrid items={testimonials} />
-              ) : (
-                <div className="empty-state">
-                  <span className="empty-state__title">No member testimonials yet</span>
-                  <p className="empty-state__body">
-                    Nothing is published until the gym supplies a real Reel and permission. Add the
-                    slots in the admin panel.
+              <div className="voices__head">
+                <SplitHeading
+                  lines={lines('voicesHeading')}
+                  italicLine={number('voicesItalicLine', 1)}
+                  id="voices-title"
+                />
+                {text('voicesNoteBody') ? (
+                  <p className="voices__note" data-reveal style={{ '--d': 1 } as React.CSSProperties}>
+                    {text('voicesNoteBody')}
                   </p>
-                </div>
-              )}
-            </div>
+                ) : null}
+              </div>
 
-            <div className="voices__foot" data-reveal>
-              <p className="voices__fine">
-                Placeholder thumbnails and representative preview footage (Pexels). No member story is
-                real yet — replace with permissioned Instagram Reels before launch.
-              </p>
+              <div className="voices__grid" data-testimonials>
+                <TestimonialGrid items={memberVoices} handle={site_.instagramHandle} />
+              </div>
+
               {site_.instagram ? (
-                <a className="btn btn--ink" href={site_.instagram} target="_blank" rel="noopener">
-                  <span>See {site_.instagramHandle}</span>
-                  <span className="btn__icon" aria-hidden="true">
-                    <svg className="icon">
-                      <use href="#i-instagram" />
-                    </svg>
-                  </span>
-                </a>
-              ) : (
-                <span className="pending-link">
-                  Instagram <em>Link to be added</em>
-                </span>
-              )}
+                <div className="voices__foot" data-reveal>
+                  <a className="btn btn--ink" href={site_.instagram} target="_blank" rel="noopener">
+                    <span>See {site_.instagramHandle}</span>
+                    <span className="btn__icon" aria-hidden="true">
+                      <svg className="icon">
+                        <use href="#i-instagram" />
+                      </svg>
+                    </span>
+                  </a>
+                </div>
+              ) : null}
             </div>
-          </div>
-        </section>
+          </section>
+        ) : null}
 
         {/* --------------------------------------------------- visit */}
         <section className="section about-cta" id="visit" aria-labelledby="visit-title">
@@ -364,17 +373,19 @@ export default async function AboutPage() {
               <div className="about-cta__side" data-reveal style={{ '--d': 1 } as React.CSSProperties}>
                 <p>{text('visitBody')}</p>
                 <div className="about-cta__actions">
-                  <a
-                    className="btn btn--ink"
-                    href={`mailto:${site_.email}?subject=GYMBOXX%20Reloaded%20—%20visit`}
-                  >
-                    <span>Email the gym</span>
-                    <span className="btn__icon" aria-hidden="true">
-                      <svg className="icon">
-                        <use href="#i-arrow" />
-                      </svg>
-                    </span>
-                  </a>
+                  {site_.email ? (
+                    <a
+                      className="btn btn--ink"
+                      href={`mailto:${site_.email}?subject=GYMBOXX%20Reloaded%20—%20visit`}
+                    >
+                      <span>Email the gym</span>
+                      <span className="btn__icon" aria-hidden="true">
+                        <svg className="icon">
+                          <use href="#i-arrow" />
+                        </svg>
+                      </span>
+                    </a>
+                  ) : null}
                   <Link className="btn btn--outline" href="/#join">
                     <span>Contact & location</span>
                     <span className="btn__icon" aria-hidden="true">
@@ -384,7 +395,7 @@ export default async function AboutPage() {
                     </span>
                   </Link>
                 </div>
-                <p className="about-cta__fine">{text('visitFine')}</p>
+                {text('visitFine') ? <p className="about-cta__fine">{text('visitFine')}</p> : null}
               </div>
             </div>
           </div>

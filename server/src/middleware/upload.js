@@ -25,7 +25,13 @@ import { IMAGE_MIME, VIDEO_MIME, HEIC_MIME, safeName } from '../lib/media.js';
    is only a first pass and a wrong one is rejected there.
    -------------------------------------------------------------------------- */
 
-const uploadRoot = path.resolve(process.cwd(), env.uploadDir);
+/* Resolved from this file, not from `process.cwd()`. The API is started from
+   several places — a supervisor in the repo root, a script in `server/`, a
+   packaged deploy — and a `cwd`-relative path silently sends uploads to a
+   different directory than the one Express serves, so nothing loads and the
+   records point at files nobody can reach. Anchoring it here keeps writes and
+   reads in one place whatever starts the process. */
+const uploadRoot = path.resolve(import.meta.dirname, '..', '..', env.uploadDir);
 fs.mkdirSync(uploadRoot, { recursive: true });
 
 /** Extensions the first-pass filter accepts, by media family. */

@@ -289,13 +289,15 @@ const seed = async () => {
     }
   }
 
-  /* Page copy */
-  await SiteContent.updateOne(
-    { key: 'main' },
-    { $set: { data: SITE_CONTENT_DEFAULTS } },
-    { upsert: true }
-  );
-  console.log('[seed] site content written');
+  /* Page copy — only written on a first run. Re-seeding must never wipe copy
+     an administrator has edited; `--reset` clears the collection first. */
+  const existingContent = await SiteContent.findOne({ key: 'main' });
+  if (existingContent) {
+    console.log('[seed] site content already exists — left untouched');
+  } else {
+    await SiteContent.create({ key: 'main', data: SITE_CONTENT_DEFAULTS });
+    console.log('[seed] site content written');
+  }
 
   /* Ticker */
   if ((await Offer.countDocuments()) === 0) {

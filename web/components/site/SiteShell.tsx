@@ -68,7 +68,13 @@ export default function SiteShell({
 
       <div className="shell">
         <OffersStrip offers={offers} />
-        <SiteHeader links={links} joinHref="/#join" />
+        <SiteHeader
+          links={links}
+          joinHref="/#join"
+          location={content.site.location}
+          address={content.site.address}
+          email={content.site.email}
+        />
         {children}
         <Footer content={content.site} />
       </div>

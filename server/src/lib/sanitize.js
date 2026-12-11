@@ -78,15 +78,30 @@ export function sanitizeHtml(input) {
 }
 
 /**
- * Recursively sanitizes every string in a content patch. Non-string values
- * (numbers, booleans, arrays of either) are returned untouched.
+ * The content paths that the public pages render as HTML.
+ *
+ * Only these go through `sanitizeHtml`. Every other field is stored as the
+ * exact text the editor typed and escaped by React at render time — running
+ * the HTML sanitizer over plain text used to turn every apostrophe into
+ * `&#39;`, which then showed up literally on the page.
  */
-export function sanitizeContent(value) {
-  if (typeof value === 'string') return sanitizeHtml(value);
-  if (Array.isArray(value)) return value.map(entry => sanitizeContent(entry));
+const HTML_PATHS = new Set(['reviews.noteBody', 'reviews.noteBody2']);
+
+/**
+ * Recursively sanitizes a content patch. Strings on an HTML path are cleaned;
+ * every other string is returned untouched. Non-string values (numbers,
+ * booleans, arrays of either) pass through.
+ */
+export function sanitizeContent(value, path = '') {
+  if (typeof value === 'string') return HTML_PATHS.has(path) ? sanitizeHtml(value) : value;
+  if (Array.isArray(value)) {
+    return value.map((entry, index) => sanitizeContent(entry, `${path}[${index}]`));
+  }
   if (value && typeof value === 'object') {
     const clean = {};
-    for (const [key, entry] of Object.entries(value)) clean[key] = sanitizeContent(entry);
+    for (const [key, entry] of Object.entries(value)) {
+      clean[key] = sanitizeContent(entry, path ? `${path}.${key}` : key);
+    }
     return clean;
   }
   return value;

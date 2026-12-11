@@ -23,12 +23,18 @@ export default function SiteHeader({
   links,
   joinHref = '#join',
   brandHref = '/',
-  brandSub = 'Reloaded / Okhla'
+  brandSub = 'Reloaded / Okhla',
+  location = 'Okhla, New Delhi',
+  address = '',
+  email = ''
 }: {
   links: NavLink[];
   joinHref?: string;
   brandHref?: string;
   brandSub?: string;
+  location?: string;
+  address?: string;
+  email?: string;
 }) {
   const [stuck, setStuck] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -193,15 +199,21 @@ export default function SiteHeader({
         <div>
           <p className="menu__label">Visit</p>
           <p>
-            Okhla, New Delhi
-            <br />
-            <span>Exact address to be added</span>
+            {location}
+            {address ? (
+              <>
+                <br />
+                <span>{address}</span>
+              </>
+            ) : null}
           </p>
         </div>
-        <div>
-          <p className="menu__label">Write</p>
-          <a href="mailto:hello@gymboxx.example">hello@gymboxx.example</a>
-        </div>
+        {email ? (
+          <div>
+            <p className="menu__label">Write</p>
+            <a href={`mailto:${email}`}>{email}</a>
+          </div>
+        ) : null}
         <a className="btn btn--lime menu__cta" href={joinHref} onClick={closeMenu} data-menu-link>
           <span>Join now</span>
           <span className="btn__icon" aria-hidden="true">

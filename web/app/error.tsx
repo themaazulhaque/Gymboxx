@@ -27,9 +27,6 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
             The content service is not responding, so nothing can be shown from the database. Start the
             API (and MongoDB) and try again — the design is unchanged, this is only the data feed.
           </p>
-          <p className="empty-state__body">
-            <code>node server/scripts/start-api.mjs</code> · <code>node scripts/start-mongodb.mjs</code>
-          </p>
           <div className="about-cta__actions">
             <button className="btn btn--ink" type="button" onClick={reset}>
               <span>Try again</span>

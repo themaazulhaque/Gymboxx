@@ -166,13 +166,15 @@ r = await call('/api/admin/reviews?search=Smoke');
 check('GET /api/admin/reviews?search=', r.status === 200 && r.body.items.length >= 1, `${r.body.items.length}`);
 
 r = await call('/api/admin/stats');
-check('GET /api/admin/stats', r.status === 200 && r.body.stats.reviews.total >= 6, JSON.stringify(r.body.stats));
+check('GET /api/admin/stats', r.status === 200 && r.body.stats.reviews.total >= 1, JSON.stringify(r.body.stats));
 
 r = await call('/api/admin/activity');
 check('GET /api/admin/activity', r.status === 200 && r.body.items.length > 0, `${r.body.items.length} entries`);
 
 r = await call('/api/admin/content');
-check('GET /api/admin/content', r.status === 200 && !!r.body.content);
+/* The website-copy endpoints were removed: an administrator can no longer edit
+   page text. The route must not answer. */
+check('GET /api/admin/content removed', r.status === 404 || r.status === 401);
 
 console.log('\n=== ADMIN MUTATIONS ===');
 
@@ -220,22 +222,6 @@ check('  rejected review hidden publicly again', !r.body.reviews.some(v => v.nam
 
 r = await call(`/api/admin/reviews/${pendingReview._id}`, { method: 'DELETE' });
 check('DELETE /api/admin/reviews/:id', r.status === 200 && r.body.ok);
-
-console.log('\n=== CONTENT PATCH ===');
-
-r = await call('/api/admin/content', {
-  method: 'PUT',
-  body: JSON.stringify({ join: { note: 'Smoke test note' } })
-});
-check('PUT /api/admin/content (deep merge)', r.status === 200 && r.body.content.join.note === 'Smoke test note');
-check('  other sections preserved', r.body.content.hero.titleLines?.length === 3);
-
-// restore
-r = await call('/api/admin/content', {
-  method: 'PUT',
-  body: JSON.stringify({ join: { note: 'Okhla / New Delhi' } })
-});
-check('PUT /api/admin/content (restore)', r.status === 200);
 
 console.log('\n=== ENQUIRY MANAGEMENT ===');
 

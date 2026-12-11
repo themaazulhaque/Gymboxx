@@ -59,8 +59,17 @@ router.post('/reviews', validate(reviewSubmitSchema), async (req, res, next) => 
   }
 });
 
+/** Light rate limiting — this endpoint is reachable from the public site. */
+const enquiryLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 10,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { ok: false, error: 'Too many requests from this connection. Try again later.' }
+});
+
 /** Public membership enquiry. Stored and visible in the admin panel. */
-router.post('/enquiries', validate(enquirySchema), async (req, res, next) => {
+router.post('/enquiries', enquiryLimiter, validate(enquirySchema), async (req, res, next) => {
   try {
     const { name, email, phone, goal, message, source } = req.valid.body;
 

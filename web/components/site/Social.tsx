@@ -51,34 +51,28 @@ const deriveEmbed = (item: AnyItem) => {
  * opens a larger view. Only one video plays at a time.
  */
 export function SocialGrid({ items }: { items: SocialPost[] }) {
+  if (!items.length) return null;
   return (
     <div className="channel__grid">
-      {items.length ? (
-        items.map(item => <SocialCard key={item._id} item={item} />)
-      ) : (
-        <p className="channel__empty">No posts yet — links to be added.</p>
-      )}
+      {items.map(item => (
+        <SocialCard key={item._id} item={item} />
+      ))}
     </div>
   );
 }
 
 /** The About-page testimonial slots. */
-export function TestimonialGrid({ items }: { items: Testimonial[] }) {
+export function TestimonialGrid({ items, handle }: { items: Testimonial[]; handle: string }) {
   const [open, setOpen] = useState<AnyItem | null>(null);
+
+  if (!items.length) return null;
 
   return (
     <>
       <div className="voices__grid">
-        {items.length ? (
-          items.map(item => (
-            <TestimonialCard key={item._id} item={item} onOpen={() => setOpen(item)} />
-          ))
-        ) : (
-          <p className="voices__empty">
-            Member testimonial slots need content from the gym. No testimonial is published until
-            the real Reel and permission are supplied.
-          </p>
-        )}
+        {items.map(item => (
+          <TestimonialCard key={item._id} item={item} handle={handle} onOpen={() => setOpen(item)} />
+        ))}
       </div>
       <VideoModal item={open} onClose={() => setOpen(null)} />
     </>
@@ -182,7 +176,7 @@ function SocialCard({ item }: { item: SocialPost }) {
   );
 }
 
-function TestimonialCard({ item, onOpen }: { item: Testimonial; onOpen: () => void }) {
+function TestimonialCard({ item, handle, onOpen }: { item: Testimonial; handle: string; onOpen: () => void }) {
   return (
     <article className={`tcard tone-${item.tone || 'cobalt'}`} data-preview={item.preview ? '' : undefined}>
       <div className="tcard__media">
@@ -201,7 +195,7 @@ function TestimonialCard({ item, onOpen }: { item: Testimonial; onOpen: () => vo
         <div className="tcard__meta">
           <span>{item.caption}</span>
           <span className="dot" aria-hidden="true" />
-          <span>@gymboxxreloaded</span>
+          <span>{handle}</span>
         </div>
         <h3>{item.name}</h3>
         {item.url ? (
@@ -211,13 +205,13 @@ function TestimonialCard({ item, onOpen }: { item: Testimonial; onOpen: () => vo
               <use href="#i-arrow" />
             </svg>
           </a>
-        ) : (
-          <span className="chip chip--ghost">Link to be added</span>
-        )}
+        ) : null}
       </div>
-      <button className="tcard__hit" type="button" onClick={onOpen} aria-label={`Open ${item.name}`}>
-        <span className="sr-only">Open {item.name}</span>
-      </button>
+      {item.url || item.preview ? (
+        <button className="tcard__hit" type="button" onClick={onOpen} aria-label={`Open ${item.name}`}>
+          <span className="sr-only">Open {item.name}</span>
+        </button>
+      ) : null}
     </article>
   );
 }
@@ -673,15 +667,7 @@ function VideoModal({ item, onClose }: { item: AnyItem | null; onClose: () => vo
     } else if (embed?.kind === 'link') {
       body.innerHTML = `<div class="video-fallback"><p>This video lives on ${platformLabel(platform)}.</p><p><a href="${escapeHtml(embed.src)}" target="_blank" rel="noopener">Open ${escapeHtml(titleOf(item))} ↗</a></p></div>`;
     } else {
-      body.innerHTML = `
-        <div class="video-empty">
-          <div class="video-empty__inner">
-            <span class="video-empty__index"><span class="dot"></span>${platformLabel(platform)} · ${(item as SocialPost).index || ''} · Preview</span>
-            <h3>${escapeHtml(titleOf(item))}</h3>
-            <p>This slot is ready for a video link. Add the ${platformLabel(platform)} URL in the admin panel and it will play here — no broken embeds in the meantime.</p>
-            <span class="video-empty__note">UI placeholder / integration ready</span>
-          </div>
-        </div>`;
+      body.innerHTML = '';
     }
   }, [item]);
 

@@ -144,7 +144,7 @@ export default function AdminDashboard() {
               <p>Placeholders that must be replaced with real information before launch.</p>
             </header>
             <ul className="todo">
-              <li>Exact address, opening hours and a live email address in <Link href="/admin/content">Website copy</Link>.</li>
+              <li>Exact address, opening hours and a live email address for the site's contact details.</li>
               <li>Verified trainer names, specialisms and portraits.</li>
               <li>Real Instagram and YouTube links — no social URL is invented anywhere in this build.</li>
               <li>Permissioned member reviews to replace the seeded demo cards.</li>

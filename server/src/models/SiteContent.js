@@ -6,41 +6,48 @@ import mongoose from 'mongoose';
    Shape mirrors the sections of the homepage and About page. Every field has
    a default so a missing section never breaks the public render, and the
    admin panel can write a partial patch without losing the rest.
+
+   House rule for this file: a string names the thing it describes. If a line
+   only exists to explain that a value is fake, missing or a placeholder, it
+   does not belong here — the admin fills the real value in and the section
+   either shows something true or stays hidden.
    -------------------------------------------------------------------------- */
 
 const DEFAULTS = {
   site: {
     name: 'GYMBOXX Reloaded',
-    tagline: 'Premium gym in Okhla',
+    tagline: 'Gym in Okhla, New Delhi',
     location: 'Okhla, New Delhi',
-    email: 'hello@gymboxx.example',
-    instagram: 'https://www.instagram.com/gymboxxreloaded/',
-    instagramHandle: '@gymboxxreloaded',
+    /* Unknown values stay empty so the site can hide them rather than print
+       a stand-in. They are filled in from the admin panel. */
+    email: '',
+    instagram: '',
+    instagramHandle: '',
     youtube: '',
-    address: 'Exact address to be added',
-    hours: 'To be confirmed',
-    hoursNote: 'Timings added at launch',
+    address: '',
+    hours: '',
+    hoursNote: '',
     mapUrl: 'https://www.google.com/maps/search/?api=1&query=Okhla%2C%20New%20Delhi',
-    footerNote: 'Design concept / placeholder content marked'
+    footerNote: ''
   },
   hero: {
-    eyebrow: 'GYMBOXX Reloaded / Premium gym in Okhla',
+    eyebrow: 'GYMBOXX Reloaded',
     titleLines: ['Built for the', 'work nobody', 'sees.'],
     italicLine: 1,
-    sub: 'A training floor in Okhla for people who take the quiet reps as seriously as the loud ones.',
+    sub: 'Strength, free weights, functional training, cardio and personal training on one floor in Okhla.',
     ctaPrimary: 'Join now',
     ctaSecondary: 'Explore the gym',
     poster: '/assets/img/hero-poster.jpg',
     video: '/hero-video.mp4',
-    filmTag: 'Film 01 / 00:08 loop'
+    filmTag: ''
   },
   premise: {
     label: '01 — The premise',
-    note: 'Premium gym in Okhla',
+    note: 'Okhla, New Delhi',
     heading: ['Strength is a', 'practice.', 'Not a pose.'],
     italicLine: 2,
-    lead: 'GYMBOXX Reloaded is a premium training floor in Okhla, built for the unglamorous part of getting stronger: the early set, the last rep, the week you show up anyway.',
-    body: 'No theatre. No shortcuts. Just a room, the right tools, and a standard you keep.',
+    lead: 'GYMBOXX Reloaded is a gym in Okhla, New Delhi, built for the unglamorous part of getting stronger: the early set, the last rep, the week you show up anyway.',
+    body: 'No theatre. No shortcuts. A room, the right tools, and a standard you keep.',
     principles: [
       { title: 'Consistency', body: 'The work you repeat is the work that changes you.' },
       { title: 'Discipline', body: 'Show up before motivation does.' },
@@ -52,7 +59,7 @@ const DEFAULTS = {
     note: 'Five disciplines / one floor',
     heading: ['Five ways to', 'meet the floor.'],
     italicLine: 1,
-    intro: "Every discipline has a purpose. Pick the one that matches the work in front of you, or let a coach build the week around it.",
+    intro: 'Every discipline has a purpose. Pick the one that matches the work in front of you, or let a coach build the week around it.',
     items: [
       { title: 'Strength training', body: 'Compound patterns, progressive load, patient technique.', meta: 'Load / technique' },
       { title: 'Free weights', body: 'Barbells and dumbbells, with room to set up and work.', meta: 'Space / setup' },
@@ -65,55 +72,52 @@ const DEFAULTS = {
   },
   equipment: {
     label: '03 — Equipment',
-    note: 'Seven tools / one standard',
+    note: 'The kit',
     heading: ['Good tools.', 'No gimmicks.'],
     italicLine: 1,
-    noteBody:
-      'Free weights, racks, cables, cardio and a functional floor — the kit that lets a programme stay honest. Photography is representative; swap in the actual Okhla floor before launch.',
-    fine: 'Photography: Pexels, licensed for commercial use. These images are representative, not the Okhla floor — replace them with real room photography before launch.'
+    noteBody: 'Free weights, racks, cables, cardio and a functional floor — the kit that lets a programme stay honest.',
+    fine: ''
   },
   trainers: {
     label: '04 — Trainers',
-    note: 'Four profiles / placeholders',
+    note: 'The team',
     heading: ['The people', 'behind the reps.'],
     italicLine: 1,
-    intro:
-      "A coach should see the rep you skip. These profiles are built and ready — names, specialisms and credentials stay marked as placeholders until the real team is confirmed.",
-    hint: 'Use the arrows, the thumbnails, or ← → keys. Portraits are licensed stock photography, not the GYMBOXX team.'
+    intro: 'The coaches on the floor. Programming, form, and the details that make the work add up.',
+    hint: 'Use the arrows, the thumbnails or the arrow keys.'
   },
   gallery: {
     label: '05 — The room',
-    note: 'Eight frames / one floor',
+    note: 'The room',
     heading: ['Look closer.'],
     italicLine: 0,
-    noteBody: 'The floor, the kit, the set in progress. Different rooms, different angles, one standard. Tap any frame to open it.',
-    tileNumber: '05 / 08',
+    noteBody: 'The floor, the kit, the set in progress.',
+    /* Left empty on purpose: the feature tile derives its number from the
+       number of frames so it can never claim a count the gallery does not have. */
+    tileNumber: '',
     tileLines: ['No shortcuts.', 'Only reps.'],
     tileFoot: 'Okhla / New Delhi',
-    fine: 'Photography: Pexels, licensed for commercial use. Representative training rooms — replace with photographs of the Okhla floor before launch.'
+    fine: ''
   },
   reviews: {
     label: '06 — Reviews',
-    note: 'Demo layout / awaiting verified feedback',
+    note: 'Member reviews',
     heading: ['On the', 'record.'],
     italicLine: 1,
-    noteBody:
-      'These are <strong>static demo reviews</strong> written to show the final layout. They are not verified customer feedback.',
-    noteBody2:
-      'The photos are licensed stock portraits, not members. Replace every item in the admin panel with real, permissioned feedback before launch.'
+    noteBody: '',
+    noteBody2: ''
   },
   social: {
     label: '07 — Social',
-    note: 'Two reels / two films',
+    note: 'Reels and films',
     heading: ['Outside', 'the room.'],
     italicLine: 1,
-    noteBody:
-      "Training doesn't stop at the door. The latest reels and films from the floor will live here — four slots, ready for links.",
-    foot: 'Hover a card to play a muted clip in place; on touch, tap the preview button. Previews are representative stock footage until the real Reels and films are connected — nothing opens fullscreen or navigates away.'
+    noteBody: 'Recent reels from Instagram and films from the channel.',
+    foot: ''
   },
   membership: {
     label: '08 — Membership',
-    note: 'Pass / details to be confirmed',
+    note: 'Membership',
     heading: ['Carry the', 'standard.'],
     italicLine: 1,
     copy:
@@ -126,8 +130,11 @@ const DEFAULTS = {
       'Programming guidance from the coaching team',
       "A standard that doesn't move"
     ],
-    fine:
-      '*Proposed inclusions. Plan names, prices, contract terms and opening hours are to be confirmed — no prices are shown until the gym supplies them.'
+    /* No pass is invented here. The admin adds the real plans — name, validity
+       and price — and the quote window lists them in this order. Until then the
+       window offers the enquiry form and nothing else. */
+    tiers: [],
+    fine: ''
   },
   join: {
     label: '09 — Join',
@@ -137,8 +144,7 @@ const DEFAULTS = {
     copy: 'Start with a visit. See the room, meet the floor, and decide from there — no pressure, no theatre.',
     ctaPrimary: 'Email the gym',
     ctaSecondary: 'See the area',
-    fineprint:
-      '*Contact details above are placeholders. Replace the email, exact address and hours with the gym’s live information before launch.'
+    fineprint: ''
   },
   about: {
     heroTitle: ['More than', 'a floor.'],
@@ -146,13 +152,13 @@ const DEFAULTS = {
     heroImage: '/assets/img/equipment-floor.jpg',
     storyImage: '/assets/img/equipment-dumbbells.jpg',
     heroSub:
-      'A room in Okhla for strength, consistency and the quiet work that compounds. This is the thinking behind the floor — and the people it is being built for.',
+      'A room in Okhla for strength, consistency and the quiet work that compounds. This is the thinking behind the floor.',
     storyLabel: '01 — The gym',
     storyNote: 'Okhla / New Delhi',
     storyHeading: ['A room for', 'the work.'],
     storyItalicLine: 1,
     storyLead:
-      'GYMBOXX Reloaded is a premium training floor in Okhla, built around a simple idea: the environment should make the standard easier to keep.',
+      'GYMBOXX Reloaded is a gym in Okhla, built around a simple idea: the environment should make the standard easier to keep.',
     storyBody1:
       'The room is not trying to entertain you. It is trying to give you what a serious session needs — space to set up, tools that behave, and a floor where the work is the loudest thing in it.',
     storyBody2:
@@ -190,33 +196,31 @@ const DEFAULTS = {
         meta: 'Belong'
       }
     ],
+    /* The founder block stays hidden until a name is entered, so there is no
+       half-filled profile on the public page. */
     founderLabel: '03 — Founder',
-    founderNote: 'Placeholder profile',
-    founderQuote: ['The floor should', 'ask something of', 'you.'],
-    founderRole: 'Founder & head coach — role to be confirmed',
-    founderMessage1:
-      "This is a placeholder for the founder’s message. Replace it with the founder’s own words: why the gym exists, what standard it keeps, and what a member should feel on day one.",
-    founderMessage2:
-      'The room should be honest. Good kit, enough space, no theatre — and a coaching team that would rather fix your setup than sell you a shortcut.',
-    founderStory:
-      'Placeholder — add the founder’s verified history here. Use real dates, roles and achievements only; do not publish invented milestones.',
-    founderVision:
-      'A training culture in Okhla that takes the quiet work seriously: stronger beginners, patient lifters, and a floor people return to because the standard holds.',
-    founderImage: '/assets/img/founder.jpg',
-    founderCaption: 'Representative portrait — replace with the founder’s photograph',
+    founderNote: '',
+    founderName: '',
+    founderQuote: [],
+    founderRole: '',
+    founderMessage1: '',
+    founderMessage2: '',
+    founderStory: '',
+    founderVision: '',
+    founderImage: '',
+    founderCaption: '',
     voicesLabel: '04 — Testimonials',
-    voicesNote: 'Instagram / three slots',
+    voicesNote: '',
     voicesHeading: ['Straight', 'from the floor.'],
     voicesItalicLine: 1,
-    voicesNoteBody:
-      'Three vertical slots are built for member reels. Each stays thumbnail-first: hover on a desktop, tap the preview on a phone, and nothing opens fullscreen or leaves the page.',
+    voicesNoteBody: '',
     visitLabel: '05 — Visit',
     visitNote: 'Okhla / New Delhi',
     visitHeading: ['The room is', 'the argument.'],
     visitItalicLine: 1,
     visitBody:
-      'See the floor before you decide. Ask about membership, coaching or a trial session — the details are still being confirmed, but the invitation is real.',
-    visitFine: 'Contact details are placeholders. Replace the email, address and hours before launch.'
+      'See the floor before you decide. Ask about membership, coaching or a trial session.',
+    visitFine: ''
   }
 };
 

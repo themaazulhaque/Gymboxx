@@ -8,7 +8,7 @@ export default function AdminGalleryPage() {
     <CollectionManager
       eyebrow="Gallery"
       title="The room, frame by frame"
-      lede="The public gallery shows every published frame in order. Swap the representative stock photography for real photographs of the Okhla floor before launch."
+      lede="The public gallery shows every published frame in order. Every upload is cropped to the mosaic slot it lands in, so a photograph arrives the shape the layout expects."
       collection="gallery"
       itemName={item => String(item.caption || item.image || 'frame')}
       emptyBody="The gallery section shows an empty state until a frame is published."

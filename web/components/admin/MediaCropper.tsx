@@ -1,0 +1,483 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ApiError, mediaSlots, recropMedia, uploadFramed, type MediaSlot, type UploadOptions } from '@/lib/adminApi';
+import { Button, Modal, Notice } from './kit';
+
+/* -------------------------------------------------------------------------- */
+/*  The universal cropper.                                                    */
+/*                                                                            */
+/*  Every photograph and every clip is framed to the aspect ratio the website  */
+/*  layout expects, so nothing arrives the wrong shape and breaks a slot. The  */
+/*  window an administrator drags here is sent to the API and baked into the   */
+/*  stored file, so the crop survives whatever the CSS does afterwards.        */
+/* -------------------------------------------------------------------------- */
+
+export interface CropRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface CropResult {
+  path: string;
+  url: string;
+  poster: string;
+  posterUrl: string;
+  width: number | null;
+  height: number | null;
+  shape: string;
+  ratio: number;
+  warning: string;
+}
+
+/** What the component needs, and what it hands back. */
+export interface MediaCropperProps {
+  /** The slot being framed. The registry knows its ratio. */
+  purpose: string;
+  /** A file chosen in the file picker, framed and uploaded. */
+  file?: File | null;
+  /** An existing uploaded file, re-framed without sending it again. */
+  source?: string;
+  /** Kind of the media, so the right preview element is used. */
+  kind?: 'image' | 'video';
+  label: string;
+  open?: boolean;
+  onResult: (result: CropResult) => void;
+  onCancel: () => void;
+}
+
+const clamp = (value: number, min = 0, max = 1) => Math.min(max, Math.max(min, value));
+
+/** The largest window of a ratio that fits a frame, centred. */
+function centeredRect(frameRatio: number, ratio: number): CropRect {
+  if (!frameRatio) return { x: 0, y: 0, w: 1, h: 1 };
+  const width = Math.min(1, (ratio * 1) / frameRatio);
+  const height = Math.min(1, frameRatio / ratio);
+  return { x: (1 - width) / 2, y: (1 - height) / 2, w: width, h: height };
+}
+
+/** The widest window of a ratio that fits inside a frame, as a 0–1 share of its width. */
+function maxWindowShare(ratio: number, frameWidth: number, frameHeight: number): number {
+  if (!frameWidth || !frameHeight) return 1;
+  return Math.min(1, (ratio * frameHeight) / frameWidth);
+}
+
+export default function MediaCropper({
+  purpose,
+  file,
+  source,
+  kind = 'image',
+  label,
+  open = true,
+  onResult,
+  onCancel
+}: MediaCropperProps) {
+  const [slots, setSlots] = useState<MediaSlot[]>([]);
+  const [ratio, setRatio] = useState<number | null>(null);
+  const [frame, setFrame] = useState<{ width: number; height: number } | null>(null);
+  const [rect, setRect] = useState<CropRect>({ x: 0, y: 0, w: 1, h: 1 });
+  const [posterAt, setPosterAt] = useState<number | null>(null);
+  const [duration, setDuration] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  const [previewUrl, setPreviewUrl] = useState('');
+  const [loadingMedia, setLoadingMedia] = useState(true);
+
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const dragRef = useRef<{ mode: 'move'; startX: number; startY: number; origin: CropRect } | null>(null);
+
+  /* ---------------------------------------------------------- the registry */
+  useEffect(() => {
+    let alive = true;
+    mediaSlots()
+      .then(list => {
+        if (!alive) return;
+        setSlots(list);
+        const slot = list.find(entry => entry.id === purpose) || list[0];
+        setRatio(slot?.ratio ?? null);
+      })
+      .catch(() => {
+        if (alive) setProblem('The layout slots could not be loaded. Choose a shape below and continue.');
+      });
+    return () => {
+      alive = false;
+    };
+  }, [purpose]);
+
+  /* The medium itself, as a blob the browser can load into the stage. */
+  useEffect(() => {
+    let url = '';
+    let alive = true;
+
+    const prepare = async () => {
+      setLoadingMedia(true);
+      setProblem('');
+      try {
+        if (file) {
+          url = URL.createObjectURL(file);
+        } else if (source) {
+          const response = await fetch(source);
+          if (!response.ok) throw new Error('the file could not be read');
+          const blob = await response.blob();
+          url = URL.createObjectURL(blob);
+        }
+      } catch (err) {
+        if (alive) setProblem(err instanceof Error ? err.message : 'The file could not be read.');
+      } finally {
+        if (alive) {
+          setPreviewUrl(url);
+          setLoadingMedia(false);
+        } else if (url) {
+          URL.revokeObjectURL(url);
+        }
+      }
+    };
+
+    prepare();
+    return () => {
+      alive = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [file, source]);
+
+  /* Once the medium is measured, the frame ratio picks the default window. */
+  const onMeasure = useCallback(
+    (width: number, height: number) => {
+      if (!width || !height) return;
+      setFrame({ width, height });
+      const frameRatio = width / height;
+      setRect(centeredRect(frameRatio, ratio ?? frameRatio));
+    },
+    [ratio]
+  );
+
+  /* ------------------------------------------------------------- dragging */
+  const startDrag = (mode: 'move') => (event: React.PointerEvent) => {
+    event.preventDefault();
+    /* The drag state is recorded first, so a pointer capture that the browser
+       refuses — a synthetic event, or a pointer that ended mid-gesture — can
+       never leave the window stuck. The window listeners do the real work. */
+    dragRef.current = { mode, startX: event.clientX, startY: event.clientY, origin: rect };
+    try {
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+    } catch {
+      /* Capture is a nicety; the window listeners already carry the gesture. */
+    }
+  };
+
+  /* The window may only move inside the frame, and only ever keeps the slot's
+     ratio — it is never squashed or stretched. */
+  useEffect(() => {
+    if (!frame || !ratio) return;
+
+    const onMove = (event: PointerEvent) => {
+      const drag = dragRef.current;
+      if (!drag) return;
+      const stage = stageRef.current;
+      if (!stage) return;
+      const box = stage.getBoundingClientRect();
+      const dx = (event.clientX - drag.startX) / box.width;
+      const dy = (event.clientY - drag.startY) / box.height;
+
+      setRect({
+        ...drag.origin,
+        x: clamp(drag.origin.x + dx, 0, 1 - drag.origin.w),
+        y: clamp(drag.origin.y + dy, 0, 1 - drag.origin.h)
+      });
+    };
+
+    const onUp = () => {
+      dragRef.current = null;
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    };
+  }, [frame, ratio]);
+
+  /* ---------------------------------------------------------- the pickers */
+  const choices = useMemo(() => {
+    if (!slots.length) return [];
+    const seen = new Map<number, number>();
+    for (const slot of slots) seen.set(slot.ratio, Math.round(slot.ratio * 1000));
+    const ordered = [...seen.entries()]
+      .map(([value, key]) => ({ value, key }))
+      .sort((a, b) => b.value - a.value);
+    return ordered;
+  }, [slots]);
+
+  const slotLabel = (id: string) => slots.find(slot => slot.id === id)?.label ?? 'Media';
+
+  /** Human label for a ratio: 16:9, 1:1, 1.6. */
+  const ratioLabel = (value: number) => {
+    const pairs: [number, number][] = [
+      [16, 9],
+      [9, 16],
+      [4, 3],
+      [3, 4],
+      [3, 2],
+      [2, 3],
+      [5, 4],
+      [4, 5],
+      [1, 1],
+      [3, 1],
+      [21, 9]
+    ];
+    for (const [w, h] of pairs) if (Math.abs(value - w / h) < 0.004) return `${w}:${h}`;
+    return value.toFixed(2);
+  };
+
+  const changeRatio = (value: number) => {
+    setRatio(value);
+    if (frame) {
+      const frameRatio = frame.width / frame.height;
+      setRect(centeredRect(frameRatio, value));
+    }
+  };
+
+  /* ------------------------------------------------------------- applying */
+  const apply = async () => {
+    setBusy(true);
+    setProblem('');
+    try {
+      const options: UploadOptions = {
+        purpose,
+        crop: rect,
+        ratio: ratio ?? undefined,
+        posterAt: posterAt ?? undefined
+      };
+      const result = file
+        ? await uploadFramed(file, options)
+        : source
+          ? await recropMedia(source, options)
+          : null;
+      if (!result) throw new Error('Nothing to crop');
+      onResult({
+        path: result.path,
+        url: result.url,
+        poster: result.poster || '',
+        posterUrl: result.posterUrl || '',
+        width: result.width,
+        height: result.height,
+        shape: result.shape,
+        ratio: result.ratio,
+        warning: result.warning || ''
+      });
+    } catch (err) {
+      setProblem(err instanceof ApiError ? err.message : 'The file could not be framed.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /* --------------------------------------------------------------- render */
+  const showVideo = kind === 'video' || /\.(mp4|mov|m4v|webm)$/i.test(source || '') || /^video\//.test(file?.type || '');
+
+  return (
+    <Modal title={`Frame the ${slotLabel(purpose)}`} onClose={onCancel} open={open} wide>
+      <div className="cropper">
+        <p className="cropper__lede">
+          {label}: drag the window to the part that should be kept. The shape is locked to the
+          layout slot, so the photograph or clip cannot arrive the wrong way round.
+        </p>
+
+        {problem ? <Notice kind="error">{problem}</Notice> : null}
+
+        <div className="cropper__stage-wrap">
+          <div
+            className="cropper__stage"
+            ref={stageRef}
+            style={
+              ratio
+                ? ({
+                    /* The box must keep the file's own ratio, or `object-fit`
+                       letterboxes the image and the percentage window stops
+                       lining up with what is on screen. Capping the width by
+                       the height limit keeps the ratio true at any size. */
+                    '--frame-ratio': `${frame ? frame.width / frame.height : ratio}`,
+                    aspectRatio: `${frame ? frame.width / frame.height : ratio}`
+                  } as React.CSSProperties)
+                : undefined
+            }
+            data-loading={loadingMedia ? 'true' : 'false'}
+          >
+            {loadingMedia ? <span className="cropper__loading">Loading…</span> : null}
+
+            {/* Nothing is rendered until the blob exists — an empty `src`
+                makes the browser re-request the whole page. */}
+            {previewUrl && showVideo ? (
+              <video
+                ref={videoRef}
+                className="cropper__media"
+                src={previewUrl}
+                muted
+                playsInline
+                preload="metadata"
+                onLoadedMetadata={event => {
+                  const element = event.currentTarget;
+                  onMeasure(element.videoWidth, element.videoHeight);
+                  setDuration(Number.isFinite(element.duration) ? element.duration : null);
+                }}
+              />
+            ) : null}
+
+            {previewUrl && !showVideo ? (
+              <img
+                className="cropper__media"
+                src={previewUrl}
+                alt=""
+                draggable={false}
+                onLoad={event => onMeasure(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight)}
+              />
+            ) : null}
+
+            {frame && ratio ? (
+              <div
+                className="cropper__window"
+                style={{
+                  left: `${rect.x * 100}%`,
+                  top: `${rect.y * 100}%`,
+                  width: `${rect.w * 100}%`,
+                  height: `${rect.h * 100}%`,
+                  aspectRatio: `${ratio}`
+                }}
+              >
+                <span
+                  className="cropper__mask"
+                  onPointerDown={startDrag('move')}
+                  role="presentation"
+                />
+                {/* Resize is a control in the panel rather than a handle on the window's
+                  corner: a small target at the edge of a clipped box is easy to
+                  miss, and it is the part of the cropper people most need to
+                  find. Dragging still moves the window; this sets its size. */}
+              </div>
+            ) : null}
+          </div>
+
+          {frame ? (
+            <p className="cropper__meta">
+              {frame.width} × {frame.height}
+              {ratio ? ` · framed at ${ratioLabel(ratio)}` : ''}
+              {rect ? ` · ${Math.round(rect.w * rect.h * 100)}% of the frame kept` : ''}
+            </p>
+          ) : null}
+        </div>
+
+        {/* What the crop will actually produce, so the choice is visible rather
+            than something to picture from a moving rectangle. */}
+        {previewUrl && frame && ratio ? (
+          <div className="cropper__preview-wrap">
+            <div
+              className="cropper__preview"
+              style={{
+                aspectRatio: `${ratio}`,
+                backgroundImage: `url(${previewUrl})`,
+                backgroundSize: `${(1 / rect.w) * 100}% ${(1 / rect.h) * 100}%`,
+                /* The offset as a fraction of the *hidden* part of the image.
+                   When a side is already fully kept there is nothing hidden, so
+                   the term is zero — dividing by it would produce NaN and throw
+                   the whole declaration away. */
+                backgroundPosition: `${(rect.w >= 1 ? 0 : (rect.x / (1 - rect.w)) * 100).toFixed(2)}% ${(
+                  rect.h >= 1 ? 0 : (rect.y / (1 - rect.h)) * 100
+                ).toFixed(2)}%`
+              }}
+            />
+            <p className="cropper__meta">
+              Result: {Math.round(rect.w * frame.width)} × {Math.round(rect.h * frame.height)} ·{' '}
+              {ratioLabel(ratio)}
+            </p>
+          </div>
+        ) : null}
+
+        <div className="cropper__controls">
+          <label className="cropper__control">
+            <span>Slot shape</span>
+            <select
+              className="input-a input-a--select"
+              value={ratio ?? ''}
+              onChange={event => changeRatio(Number(event.target.value))}
+              disabled={!choices.length}
+            >
+              {choices.map(choice => (
+                <option key={choice.key} value={choice.value}>
+                  {ratioLabel(choice.value)}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          {frame && ratio ? (
+            <label className="cropper__control">
+              <span>Crop size</span>
+              <input
+                className="input-a"
+                type="range"
+                min={10}
+                max={100}
+                step={1}
+                value={Math.round((rect.w / maxWindowShare(ratio, frame.width, frame.height)) * 100)}
+                onChange={event => {
+                  /* The share is of the largest window this frame can hold at
+                     this ratio, so 100% always means "as large as it fits". */
+                  const width = Math.max(
+                    0.05,
+                    (Number(event.target.value) / 100) * maxWindowShare(ratio, frame.width, frame.height)
+                  );
+                  const height = (width * frame.width) / (ratio * frame.height);
+                  setRect({
+                    x: clamp(rect.x, 0, 1 - width),
+                    y: clamp(rect.y, 0, 1 - height),
+                    w: width,
+                    h: height
+                  });
+                }}
+              />
+              <em>
+                {Math.round(rect.w * frame.width)} × {Math.round(rect.h * frame.height)} px
+              </em>
+            </label>
+          ) : null}
+
+          {showVideo ? (
+            <label className="cropper__control">
+              <span>Cover frame</span>
+              <input
+                className="input-a"
+                type="range"
+                min={0}
+                max={Math.max(1, duration ?? 1)}
+                step={0.1}
+                value={posterAt ?? 0}
+                onChange={event => {
+                  const at = Number(event.target.value);
+                  setPosterAt(at);
+                  const video = videoRef.current;
+                  if (video && Number.isFinite(at)) video.currentTime = at;
+                }}
+              />
+              <em>{posterAt === null ? 'first frame' : `${posterAt.toFixed(1)}s`}</em>
+            </label>
+          ) : null}
+        </div>
+
+        <div className="cropper__actions">
+          <Button onClick={apply} disabled={busy || !frame} loading={busy}>
+            {busy ? 'Framing…' : 'Frame and use'}
+          </Button>
+          <Button variant="ghost" onClick={onCancel} disabled={busy}>
+            Cancel
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}

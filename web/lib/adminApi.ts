@@ -179,14 +179,6 @@ export const crud = {
     request<{ ok: boolean }>(`/api/admin/${collection}/${id}`, 'DELETE')
 };
 
-/* ------------------------------------------------------------------ content */
-
-export const content = {
-  get: () => request<{ ok: boolean; content: SiteCopy }>('/api/admin/content'),
-  save: (patch: Record<string, unknown>) =>
-    request<{ ok: boolean; content: SiteCopy }>('/api/admin/content', 'PUT', patch)
-};
-
 /* ------------------------------------------------------------------ uploads */
 
 export interface UploadProgress {
@@ -259,6 +251,85 @@ export async function uploadFile(
 export async function uploadImage(file: File): Promise<{ path: string; url: string; name: string }> {
   const result = await uploadFile(file);
   return { path: result.path, url: result.url, name: result.name };
+}
+
+/* ------------------------------------------------------------------ framing */
+
+/** A layout slot from the API's registry — the single source of ratios. */
+export interface MediaSlot {
+  id: string;
+  label: string;
+  ratio: number;
+  kind: 'image' | 'video' | 'both';
+  note: string;
+}
+
+/** The framing an upload carries: which slot, and the window inside it. */
+export interface UploadOptions {
+  purpose?: string;
+  crop?: { x: number; y: number; w: number; h: number };
+  /** The ratio the administrator chose, when it is not the slot's own. */
+  ratio?: number;
+  posterAt?: number;
+}
+
+/** The slots the website actually has, so the cropper can offer their shapes. */
+export async function mediaSlots(): Promise<MediaSlot[]> {
+  const res = await request<{ ok: boolean; slots: MediaSlot[] }>('/api/upload/slots');
+  return res.slots || [];
+}
+
+/**
+ * Uploads a file already framed to a slot.
+ *
+ * The window and the poster position travel as ordinary multipart fields, so
+ * the same request that carries the video can carry how it should be cropped —
+ * there is no second round trip and nothing to re-send.
+ */
+export async function uploadFramed(file: File, options: UploadOptions = {}): Promise<UploadResult> {
+  const body = new FormData();
+  body.append('file', file);
+  if (options.purpose) body.append('purpose', options.purpose);
+  if (options.crop) body.append('crop', JSON.stringify(options.crop));
+  if (options.ratio) body.append('ratio', String(options.ratio));
+  if (options.posterAt !== undefined) body.append('posterAt', String(options.posterAt));
+
+  const res = await fetch('/api/upload', { method: 'POST', body, credentials: 'same-origin' });
+  return parseUploadResponse(await res.text(), res.status);
+}
+
+/**
+ * Re-frames a file that is already on the server.
+ * The original is untouched, so a wrong crop can always be redone.
+ */
+export async function recropMedia(
+  path: string,
+  options: UploadOptions = {}
+): Promise<UploadResult> {
+  const res = await request<UploadResult>('/api/upload/crop', 'POST', {
+    path,
+    purpose: options.purpose,
+    crop: options.crop,
+    ratio: options.ratio,
+    posterAt: options.posterAt
+  });
+  return res;
+}
+
+/** Reads an upload response and turns a refusal into an ApiError. */
+function parseUploadResponse(text: string, status: number): UploadResult {
+  let data: Record<string, unknown> = {};
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      throw new ApiError('Unexpected response from the server.', status);
+    }
+  }
+  if (status < 200 || status >= 300 || data.ok !== true) {
+    throw new ApiError(String(data.error || 'The upload failed.'), status);
+  }
+  return data as unknown as UploadResult;
 }
 
 /* ---------------------------------------------------------------- datetime */

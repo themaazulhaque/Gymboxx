@@ -42,17 +42,11 @@ export default function Gallery({
     if (titleRef.current) titleRef.current.textContent = active.caption.split('—')[0]?.trim() || 'Film still';
   }, [active]);
 
-  if (!items.length) {
-    return (
-      <div className="empty-state">
-        <span className="empty-state__title">No gallery frames yet</span>
-        <p className="empty-state__body">
-          Frames are added in the admin panel. Each one needs its own photograph — no image is reused
-          across the site.
-        </p>
-      </div>
-    );
-  }
+  if (!items.length) return null;
+
+  const frameCount = String(items.length).padStart(2, '0');
+  const featureNumber =
+    tileNumber || `${String(Math.min(items.length, 5)).padStart(2, '0')} / ${frameCount}`;
 
   return (
     <>
@@ -68,7 +62,7 @@ export default function Gallery({
           const tile =
             index === 3 ? (
               <div className="gallery-tile" key={`tile-${item._id}`} data-reveal>
-                <span className="gallery-tile__num">{tileNumber}</span>
+                <span className="gallery-tile__num">{featureNumber}</span>
                 <p>
                   {tileLines[0]}
                   <br />

@@ -331,6 +331,164 @@ export function removeQuietly(filePath) {
   }
 }
 
+/* -------------------------------------------------------------- cropping */
+
+/**
+ * The size of an image once its EXIF rotation is applied.
+ *
+ * A portrait taken sideways reports `orientation: 6` and its raw width and
+ * height are swapped. The crop window an administrator draws is measured on
+ * the photograph as a browser shows it, so every crop is resolved against the
+ * oriented size, never the raw sensor size.
+ */
+export function orientedSize(meta) {
+  if (!meta || !meta.width || !meta.height) return null;
+  const swapped = meta.orientation && Number(meta.orientation) >= 5;
+  return {
+    width: swapped ? meta.height : meta.width,
+    height: swapped ? meta.width : meta.height
+  };
+}
+
+/** Pixel dimensions of a still, orientation-aware. */
+export async function readOrientedSize(inputPath) {
+  const sharp = await getSharp();
+  if (!sharp) return null;
+  try {
+    return orientedSize(await sharp(inputPath).metadata());
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Crops a still to a rectangle of the frame and re-encodes it for the site.
+ *
+ * `crop` is the normalised window from `normalizeCrop` and `frame` the size of
+ * the photograph as it is displayed. The long edge is capped so a phone's
+ * twelve-megapixel photo stays light on the page, and the format follows the
+ * file: JPEG unless it carries an alpha channel, which becomes WebP. Returns
+ * what was written, or `{ ok: false, reason }`.
+ */
+export async function cropImage(inputPath, outputPath, { crop, frame, maxEdge = 1600, format }) {
+  const sharp = await getSharp();
+  if (!sharp) return { ok: false, reason: 'sharp is not installed' };
+
+  try {
+    const meta = await sharp(inputPath).metadata();
+    const oriented = frame || orientedSize(meta);
+    if (!oriented) return { ok: false, reason: 'the image dimensions could not be read' };
+
+    const left = Math.max(0, Math.round(crop.x * oriented.width));
+    const top = Math.max(0, Math.round(crop.y * oriented.height));
+    const width = Math.min(oriented.width - left, Math.max(1, Math.round(crop.w * oriented.width)));
+    const height = Math.min(oriented.height - top, Math.max(1, Math.round(crop.h * oriented.height)));
+    const longEdge = Math.min(maxEdge, Math.max(width, height));
+
+    /* `rotate()` first, so the window is taken from the photograph as a
+       browser shows it rather than as the sensor recorded it. */
+    let pipeline = sharp(inputPath, { failOn: 'none' })
+      .rotate()
+      .extract({ left, top, width, height })
+      .resize({ width: longEdge, height: longEdge, fit: 'inside', withoutEnlargement: true });
+
+    const useWebp = format === 'webp' || (!format && meta.hasAlpha);
+    pipeline = useWebp ? pipeline.webp({ quality: 84 }) : pipeline.jpeg({ quality: 84, mozjpeg: true });
+
+    const info = await pipeline.toFile(outputPath);
+    return {
+      ok: true,
+      width: info.width,
+      height: info.height,
+      size: info.size,
+      format: useWebp ? 'webp' : 'jpeg'
+    };
+  } catch (error) {
+    return { ok: false, reason: error.message };
+  }
+}
+
+/**
+ * Crops a video to a ratio the layout expects and re-encodes it for browsers.
+ *
+ * The window is taken from the decoded frame, so the result is exactly what an
+ * administrator framed. Dimensions are rounded to even numbers, which H.264's
+ * yuv420p pixel format requires. Returns what was written, or `{ ok:false }`.
+ */
+export async function cropVideo(inputPath, outputPath, { crop, probe, maxLongEdge = 1080 }) {
+  const binary = await getFfmpeg();
+  if (!binary) return { ok: false, reason: 'ffmpeg is not installed' };
+
+  const width = probe?.width;
+  const height = probe?.height;
+  if (!width || !height) return { ok: false, reason: 'the video dimensions could not be read' };
+
+  const left = Math.max(0, Math.round(crop.x * width));
+  const top = Math.max(0, Math.round(crop.y * height));
+  const boxWidth = Math.min(width - left, Math.max(2, Math.round(crop.w * width)));
+  const boxHeight = Math.min(height - top, Math.max(2, Math.round(crop.h * height)));
+
+  /* Even numbers only, and never larger than the source crop. */
+  const even = value => Math.max(2, value - (value % 2));
+  const cropW = even(boxWidth);
+  const cropH = even(boxHeight);
+  const scale = `scale='min(${maxLongEdge},iw)':'min(${maxLongEdge},ih)'`;
+
+  const args = [
+    '-y',
+    '-i', inputPath,
+    '-vf', `crop=${cropW}:${cropH}:${left}:${top},${scale}`,
+    '-vcodec', 'libx264',
+    '-preset', 'veryfast',
+    '-crf', '23',
+    '-pix_fmt', 'yuv420p',
+    '-acodec', 'aac',
+    '-b:a', '128k',
+    '-movflags', '+faststart',
+    '-r', '30',
+    outputPath
+  ];
+
+  try {
+    await runFfmpeg(binary, args);
+    const size = fs.existsSync(outputPath) ? fs.statSync(outputPath).size : 0;
+    if (!size) return { ok: false, reason: 'the cropped file is empty' };
+    const next = await probeVideo(outputPath);
+    return { ok: true, size, width: next.width, height: next.height, duration: next.duration };
+  } catch (error) {
+    return { ok: false, reason: error.message };
+  }
+}
+
+/**
+ * Takes a still frame out of a video for use as a poster or cover image.
+ * `at` is the position in seconds; a null or out-of-range position falls back
+ * to the first frame.
+ */
+export async function extractFrame(inputPath, outputPath, at = 0) {
+  const binary = await getFfmpeg();
+  if (!binary) return { ok: false, reason: 'ffmpeg is not installed' };
+
+  const seek = Number.isFinite(at) && at > 0 ? ['-ss', String(at)] : [];
+  const args = [
+    '-y',
+    ...seek,
+    '-i', inputPath,
+    '-frames:v', '1',
+    '-q:v', '3',
+    outputPath
+  ];
+
+  try {
+    await runFfmpeg(binary, args);
+    const size = fs.existsSync(outputPath) ? fs.statSync(outputPath).size : 0;
+    if (!size) return { ok: false, reason: 'no frame could be read' };
+    return { ok: true, size, at: Number.isFinite(at) ? at : 0 };
+  } catch (error) {
+    return { ok: false, reason: error.message };
+  }
+}
+
 /** Absolute path inside the upload directory for a served path. */
 export const resolveUploadPath = (root, served) =>
   path.resolve(root, served.replace(/^\/uploads\/?/, ''));

@@ -41,18 +41,7 @@ export default function TrainersCarousel({
     return () => window.clearTimeout(timer.current);
   }, [index, count]);
 
-  if (!count || !current) {
-    return (
-      <div className="trainers__stage is-empty">
-        <div className="empty-state">
-          <span className="empty-state__title">No trainer profiles yet</span>
-          <p className="empty-state__body">
-            Profiles are added in the admin panel. Until then there is nobody to introduce.
-          </p>
-        </div>
-      </div>
-    );
-  }
+  if (!count || !current) return null;
 
   const goTo = (target: number, dir: 'next' | 'prev' = 'next') => {
     const next = (target + count) % count;
@@ -127,7 +116,7 @@ export default function TrainersCarousel({
           <span className="trainers__frame" aria-hidden="true" />
           <span className="trainers__plate-tag">
             <span className="dot" />
-            Portrait / placeholder
+            Portrait
           </span>
 
           <div className="trainers__pager">
@@ -154,7 +143,6 @@ export default function TrainersCarousel({
             <span>
               Trainer {pad(index + 1)} / {pad(count)}
             </span>
-            <span className="chip chip--ghost">Placeholder profile</span>
           </div>
           <h3 className="trainers__name tr-swap">{current.name}</h3>
           <p className="trainers__role tr-swap">{current.role}</p>
@@ -173,10 +161,6 @@ export default function TrainersCarousel({
               </div>
             ))}
           </dl>
-          <p className="trainers__fine tr-swap">
-            Profile, portrait and credentials are placeholders. Replace with verified team information
-            before launch.
-          </p>
         </div>
       </div>
 
@@ -204,7 +188,7 @@ export default function TrainersCarousel({
       <p className="sr-only" aria-live="polite">
         Trainer {index + 1} of {count}: {current.name}. {current.role}.
       </p>
-      <p className="trainers__hint">{intro}</p>
+      {intro ? <p className="trainers__hint">{intro}</p> : null}
     </>
   );
 }

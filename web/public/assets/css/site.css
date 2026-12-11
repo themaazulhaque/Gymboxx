@@ -37,53 +37,76 @@
 
 /* --------------------------------------------- 2. review trigger + modal */
 
-/* The permanent form block is replaced by one compact button. */
+/* --------------------------------------------------- 2. review trigger + modal */
+
+/* The permanent form block is replaced by one button, set as a pill on the
+   right edge of the reviews column so it reads as the column's action rather
+   than a stray control floating under the list. */
 .review-cta {
   display: flex;
-  justify-content: center;
-  margin-top: clamp(40px, 5vw, 64px);
+  justify-content: flex-end;
+  margin-top: clamp(34px, 4vw, 52px);
 }
 
+/* A solid lime pill: big enough to be unmistakable, round enough to read as a
+   control at a glance, and the only filled shape in the section so the eye
+   lands on it without a caption explaining what it does. */
 .review-cta__btn {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
-  min-height: 52px;
-  padding: 0 8px 0 24px;
-  border: 1px solid var(--line-strong);
+  gap: 16px;
+  min-height: 58px;
+  padding: 0 14px 0 6px;
+  border: 0;
   border-radius: 999px;
-  background: transparent;
+  background: var(--lime);
   color: var(--ink);
-  font: 500 10px/1 var(--mono);
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  transition: background 0.35s var(--ease), color 0.35s var(--ease),
-    border-color 0.35s var(--ease), transform 0.35s var(--ease);
+  cursor: pointer;
+  transition: transform 0.35s var(--ease), box-shadow 0.35s var(--ease),
+    background 0.35s var(--ease);
 }
 .review-cta__btn:hover,
 .review-cta__btn:focus-visible {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--bone);
-  transform: translateY(-2px);
+  background: var(--bone);
+  transform: translateY(-3px);
+  box-shadow: 0 14px 34px rgba(7, 20, 29, 0.34);
 }
-.review-cta__btn .icon { width: 15px; height: 15px; }
+.review-cta__btn:active {
+  transform: translateY(-1px);
+}
+
+/* The plus sits in an ink disc, so the accent reads as one whole shape. */
 .review-cta__icon {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 46px;
+  height: 46px;
+  flex: none;
   border-radius: 50%;
-  background: var(--lime);
-  color: var(--ink);
+  background: var(--ink);
+  color: var(--lime);
 }
-.review-cta__note {
-  margin-top: 14px;
-  text-align: center;
-  font: 400 9px/1.6 var(--mono);
-  letter-spacing: 0.1em;
+.review-cta__icon .icon { width: 17px; height: 17px; }
+
+/* The oval the request asks for: the pill around the words themselves, so the
+   label is the thing you hover rather than the plus alone. */
+.review-cta__label {
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 0 20px;
+  border-radius: 999px;
+  background: rgba(7, 20, 29, 0.08);
+  font: 600 12px/1 var(--sans);
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--muted);
+  white-space: nowrap;
+}
+.review-cta__arrow { width: 16px; height: 16px; flex: none; }
+
+@media (max-width: 760px) {
+  .review-cta { justify-content: stretch; }
+  .review-cta__btn { width: 100%; justify-content: center; }
 }
 
 /* The modal itself. Reuses the existing `.modal` shell. */
@@ -410,5 +433,221 @@
   .review-form__grid { grid-template-columns: 1fr; }
   .review-form__foot { flex-direction: column; align-items: stretch; }
   .review-form__foot .btn { justify-content: center; }
-  .review-cta__btn { width: 100%; justify-content: center; }
+}
+
+/* ------------------------------------------- 4. membership quote window */
+
+/* One dialog, two steps: the pass list, then the quote form for the chosen
+   pass. The pass cards echo the ticket motif of the membership section —
+   mono header row, lime price, dot-marked inclusions. */
+
+.modal--quote { width: min(92vw, 940px); }
+.modal--quote[open] { display: flex; flex-direction: column; }
+.modal--quote .modal__bar { flex: none; }
+
+.quote__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: clamp(18px, 3vw, 26px);
+}
+.quote__lede {
+  max-width: 62ch;
+  margin-bottom: 18px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--muted-dark);
+}
+
+.quote__tiers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.pass-tier {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 16px 16px;
+  border: 1px solid var(--line-dark);
+  border-radius: 14px;
+  background: rgba(240, 237, 228, 0.03);
+}
+.pass-tier__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font: 400 9px/1 var(--mono);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted-dark);
+}
+.pass-tier__name {
+  font-size: 21px;
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+.pass-tier__price {
+  font: 500 15px/1.2 var(--mono);
+  letter-spacing: 0.02em;
+  color: var(--lime);
+}
+.pass-tier__benefits {
+  display: grid;
+  gap: 9px;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.pass-tier__benefits li {
+  position: relative;
+  padding-left: 16px;
+}
+.pass-tier__benefits li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.5em;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--lime);
+}
+.pass-tier__note {
+  font: 400 9px/1.5 var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted-dark);
+}
+.pass-tier__cta {
+  width: 100%;
+  margin-top: auto;
+  justify-content: space-between;
+}
+
+.quote__foot {
+  margin-top: 18px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted-dark);
+}
+.quote__foot a {
+  color: var(--bone);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--lime);
+}
+.quote__foot a:hover { color: var(--lime); }
+
+/* Step two — the quote form. */
+.quote__body--form { display: grid; gap: 16px; align-content: start; }
+
+.quote__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  justify-self: start;
+  font: 400 9px/1 var(--mono);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted-dark);
+  transition: color 0.3s var(--ease);
+}
+.quote__back .icon { width: 13px; height: 13px; transform: rotate(-90deg); }
+.quote__back:hover { color: var(--lime); }
+
+.quote__for {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 14px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line-dark);
+}
+.quote__for > span {
+  font: 400 9px/1 var(--mono);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted-dark);
+}
+.quote__for strong { font-size: 19px; font-weight: 500; color: var(--bone); }
+.quote__for > span:last-child { font-size: 11px; color: var(--lime); }
+
+.quote-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 18px;
+}
+.quote-form .field--wide { grid-column: 1 / -1; }
+.quote-form__status {
+  grid-column: 1 / -1;
+  font: 400 11px/1.6 var(--mono);
+  letter-spacing: 0.04em;
+  color: var(--muted-dark);
+}
+.quote-form__status.is-error { color: #ff9d8a; }
+.quote-form__actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 20px;
+}
+.quote-form__note {
+  flex: 1 1 260px;
+  max-width: 46ch;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--muted-dark);
+}
+.quote-form .btn:disabled { opacity: 0.6; cursor: wait; transform: none; }
+
+/* Dark-modal treatment for the fields — same as the review modal. */
+.modal--quote .field label { color: var(--bone); }
+.modal--quote .field input,
+.modal--quote .field textarea {
+  background: rgba(240, 237, 228, 0.05);
+  border-color: var(--line-dark);
+  color: var(--bone);
+}
+.modal--quote .field input::placeholder,
+.modal--quote .field textarea::placeholder { color: rgba(163, 180, 185, 0.7); }
+.modal--quote .field input:focus,
+.modal--quote .field textarea:focus {
+  border-color: var(--lime);
+  background: rgba(240, 237, 228, 0.08);
+}
+.modal--quote .field__hint { color: var(--muted-dark); }
+.modal--quote .field__hint--error { color: #ff9d8a; }
+.modal--quote .field input[aria-invalid="true"],
+.modal--quote .field textarea[aria-invalid="true"] { border-color: #ff9d8a; }
+
+/* Sent state — honest confirmation, no fake auto-reply. */
+.quote__body--sent { display: grid; gap: 14px; align-content: start; justify-items: start; }
+.quote__sent-title { font-size: 26px; font-weight: 500; letter-spacing: -0.01em; }
+.quote__sent-body {
+  max-width: 58ch;
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: var(--muted-dark);
+}
+.quote__sent-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; }
+.quote__sent-mail {
+  font: 400 11px/1 var(--mono);
+  letter-spacing: 0.06em;
+  color: var(--muted-dark);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.quote__sent-mail:hover { color: var(--lime); }
+
+@media (max-width: 860px) {
+  .quote__tiers { grid-template-columns: 1fr; }
+  .quote-form { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .quote-form__actions .btn { width: 100%; justify-content: center; }
+  .quote__sent-actions { flex-direction: column; align-items: stretch; }
+  .quote__sent-actions .btn { justify-content: center; }
 }
