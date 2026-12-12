@@ -50,6 +50,77 @@ export interface MediaCropperProps {
 
 const clamp = (value: number, min = 0, max = 1) => Math.min(max, Math.max(min, value));
 
+/**
+ * Result preview for a video crop.
+ *
+ * CSS `background-image` cannot render video. Instead, scale the full source
+ * `<video>` and shift it inside an `overflow:hidden` container so exactly
+ * `rect` fills it. The `at` position chooses the displayed frame.
+ */
+function VideoResultPreview({
+  src,
+  rect,
+  ratio,
+  at
+}: {
+  src: string;
+  rect: CropRect;
+  ratio: number;
+  at: number;
+}) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    const seek = () => {
+      try {
+        video.currentTime = Number.isFinite(at) && at > 0 ? at : 0;
+      } catch {
+        /* metadata may not be ready yet */
+      }
+    };
+
+    if (video.readyState >= 1) {
+      seek();
+    } else {
+      video.addEventListener('loadedmetadata', seek, { once: true });
+      return () => video.removeEventListener('loadedmetadata', seek);
+    }
+  }, [at, src]);
+
+  const safeW = rect.w > 0 ? rect.w : 1;
+  const safeH = rect.h > 0 ? rect.h : 1;
+  const inverseW = (1 / safeW) * 100;
+  const inverseH = (1 / safeH) * 100;
+  const left = -(rect.x / safeW) * 100;
+  const top = -(rect.y / safeH) * 100;
+
+  return (
+    <div
+      className="cropper__preview cropper__preview--video"
+      style={{ aspectRatio: `${ratio}` }}
+    >
+      <video
+        ref={videoRef}
+        className="cropper__preview-video"
+        src={src}
+        muted
+        playsInline
+        preload="metadata"
+        aria-hidden="true"
+        style={{
+          width: `${inverseW}%`,
+          height: `${inverseH}%`,
+          left: `${left}%`,
+          top: `${top}%`
+        }}
+      />
+    </div>
+  );
+}
+
 /** The largest window of a ratio that fits a frame, centred. */
 function centeredRect(frameRatio: number, ratio: number): CropRect {
   if (!frameRatio) return { x: 0, y: 0, w: 1, h: 1 };
@@ -252,7 +323,10 @@ export default function MediaCropper({
         purpose,
         crop: rect,
         ratio: ratio ?? undefined,
-        posterAt: posterAt ?? undefined
+        /* A cover frame is part of the video output. Default to the first
+           frame instead of leaving `Cover image` empty until an administrator
+           happens to touch the `Cover frame` slider. */
+        posterAt: posterAt ?? 0
       };
       const result = file
         ? await uploadFramed(file, options)
@@ -376,21 +450,30 @@ export default function MediaCropper({
             than something to picture from a moving rectangle. */}
         {previewUrl && frame && ratio ? (
           <div className="cropper__preview-wrap">
-            <div
-              className="cropper__preview"
-              style={{
-                aspectRatio: `${ratio}`,
-                backgroundImage: `url(${previewUrl})`,
-                backgroundSize: `${(1 / rect.w) * 100}% ${(1 / rect.h) * 100}%`,
-                /* The offset as a fraction of the *hidden* part of the image.
-                   When a side is already fully kept there is nothing hidden, so
-                   the term is zero — dividing by it would produce NaN and throw
-                   the whole declaration away. */
-                backgroundPosition: `${(rect.w >= 1 ? 0 : (rect.x / (1 - rect.w)) * 100).toFixed(2)}% ${(
-                  rect.h >= 1 ? 0 : (rect.y / (1 - rect.h)) * 100
-                ).toFixed(2)}%`
-              }}
-            />
+            {showVideo ? (
+              <VideoResultPreview
+                src={previewUrl}
+                rect={rect}
+                ratio={ratio}
+                at={posterAt ?? 0}
+              />
+            ) : (
+              <div
+                className="cropper__preview"
+                style={{
+                  aspectRatio: `${ratio}`,
+                  backgroundImage: `url(${previewUrl})`,
+                  backgroundSize: `${(1 / rect.w) * 100}% ${(1 / rect.h) * 100}%`,
+                  /* The offset as a fraction of the *hidden* part of the image.
+                     When a side is already fully kept there is nothing hidden, so
+                     the term is zero — dividing by it would produce NaN and throw
+                     the whole declaration away. */
+                  backgroundPosition: `${(rect.w >= 1 ? 0 : (rect.x / (1 - rect.w)) * 100).toFixed(2)}% ${(
+                    rect.h >= 1 ? 0 : (rect.y / (1 - rect.h)) * 100
+                  ).toFixed(2)}%`
+                }}
+              />
+            )}
             <p className="cropper__meta">
               Result: {Math.round(rect.w * frame.width)} × {Math.round(rect.h * frame.height)} ·{' '}
               {ratioLabel(ratio)}

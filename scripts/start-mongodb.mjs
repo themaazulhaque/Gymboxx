@@ -30,6 +30,7 @@ if (!mongod) {
 }
 
 mkdirSync(dbPath, { recursive: true });
+mkdirSync(join(root, '.data'), { recursive: true });
 
 const child = spawn(
   mongod,

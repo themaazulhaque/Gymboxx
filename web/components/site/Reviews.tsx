@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Review } from '@/lib/types';
 import SmartImage from './SmartImage';
+import ReviewPhotoCropper from './ReviewPhotoCropper';
 
 /**
  * The published reviews.
@@ -12,35 +13,84 @@ import SmartImage from './SmartImage';
  * page even if the client asks for it.
  */
 export default function Reviews({ reviews }: { reviews: Review[] }) {
+  const [enlargedPhoto, setEnlargedPhoto] = useState<string | null>(null);
+
+  /* Escape closes the enlarged photo, and the page behind it holds still. */
+  useEffect(() => {
+    if (!enlargedPhoto) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setEnlargedPhoto(null);
+    };
+    window.addEventListener('keydown', onKey);
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = previous;
+    };
+  }, [enlargedPhoto]);
+
   if (!reviews.length) return null;
 
   return (
-    <div className="reviews__list" data-reviews>
-      {reviews.map(item => (
-        <article className={`review${item.featured ? ' review--lead' : ''}`} data-review-id={item._id} key={item._id}>
-          <svg className="review__mark" aria-hidden="true" viewBox="0 0 48 36">
-            <path d="M20 36V21C20 9 26 2 37 0l2 6c-6 2-9 6-9 12h9v18H20Zm-20 0V21C0 9 6 2 17 0l2 6c-6 2-9 6-9 12h9v18H0Z" />
-          </svg>
-          <span className="review__stars" role="img" aria-label={`${item.rating} out of 5 stars`}>
-            {Array.from({ length: 5 }, (_, i) => (
-              <svg key={i} className={`icon${i < item.rating ? ' is-on' : ''}`} aria-hidden="true">
-                <use href="#i-star" />
-              </svg>
-            ))}
-          </span>
-          <blockquote>{item.text}</blockquote>
-          <footer className="review__foot">
-            <span className="review__avatar">
-              {item.photo ? <SmartImage src={item.photo} alt="" width={88} height={88} /> : null}
+    <>
+      <div className="reviews__list" data-reviews>
+        {reviews.map(item => (
+          <article className={`review${item.featured ? ' review--lead' : ''}`} data-review-id={item._id} key={item._id}>
+            <svg className="review__mark" aria-hidden="true" viewBox="0 0 48 36">
+              <path d="M20 36V21C20 9 26 2 37 0l2 6c-6 2-9 6-9 12h9v18H20Zm-20 0V21C0 9 6 2 17 0l2 6c-6 2-9 6-9 12h9v18H0Z" />
+            </svg>
+            <span className="review__stars" role="img" aria-label={`${item.rating} out of 5 stars`}>
+              {Array.from({ length: 5 }, (_, i) => (
+                <svg key={i} className={`icon${i < item.rating ? ' is-on' : ''}`} aria-hidden="true">
+                  <use href="#i-star" />
+                </svg>
+              ))}
             </span>
-            <span className="review__who">
-              <strong>{item.name}</strong>
-              <span>{[item.role, item.date].filter(Boolean).join(' · ')}</span>
-            </span>
-          </footer>
-        </article>
-      ))}
-    </div>
+            <blockquote>{item.text}</blockquote>
+            <footer className="review__foot">
+              <span className="review__avatar">
+                {item.photo ? (
+                  <button
+                    type="button"
+                    className="review__avatar-btn"
+                    onClick={() => setEnlargedPhoto(item.photo)}
+                    aria-label={`Enlarge ${item.name}'s photo`}
+                  >
+                    <SmartImage src={item.photo} alt="" width={88} height={88} />
+                  </button>
+                ) : null}
+              </span>
+              <span className="review__who">
+                <strong>{item.name}</strong>
+                <span>{[item.role, item.date].filter(Boolean).join(' · ')}</span>
+              </span>
+            </footer>
+          </article>
+        ))}
+      </div>
+
+      {enlargedPhoto && (
+        <div
+          className="review-photo-modal"
+          onClick={() => setEnlargedPhoto(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Enlarged review photo"
+        >
+          <button
+            className="review-photo-modal__close"
+            type="button"
+            onClick={() => setEnlargedPhoto(null)}
+            aria-label="Close enlarged photo"
+            autoFocus
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+          </button>
+          <img src={enlargedPhoto} alt="" />
+        </div>
+      )}
+    </>
   );
 }
 
@@ -74,7 +124,7 @@ export function AddReview() {
   const [submitting, setSubmitting] = useState(false);
   const [photo, setPhoto] = useState<{ path: string; name: string } | null>(null);
   const [photoPreview, setPhotoPreview] = useState('');
-  const [uploading, setUploading] = useState(false);
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -96,6 +146,7 @@ export function AddReview() {
     setStatusKind('idle');
     setPhoto(null);
     setPhotoPreview('');
+    setPendingFile(null);
     if (fileRef.current) fileRef.current.value = '';
   }, [open]);
 
@@ -108,7 +159,7 @@ export function AddReview() {
     setErrors(current => ({ ...current, rating: undefined }));
   };
 
-  const onFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+  const onFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
@@ -121,27 +172,25 @@ export function AddReview() {
       return;
     }
 
-    const localUrl = URL.createObjectURL(file);
-    setPhotoPreview(localUrl);
-    setUploading(true);
     setErrors(current => ({ ...current, photo: undefined }));
+    setPhoto(null);
+    setPhotoPreview('');
+    setPendingFile(file);
+  };
 
-    try {
-      const body = new FormData();
-      body.append('file', file);
-      const res = await fetch('/api/public/upload', { method: 'POST', body });
-      const data = await res.json();
-      if (!res.ok || !data.ok) throw new Error(data.error || 'Upload failed');
-      setPhoto({ path: data.path, name: file.name });
-      setStatus('Photo attached.');
-      setStatusKind('idle');
-    } catch (error) {
-      setPhoto(null);
-      setPhotoPreview('');
-      setErrors(current => ({ ...current, photo: (error as Error).message || 'Upload failed' }));
-    } finally {
-      setUploading(false);
-    }
+  const onCropResult = (result: { path: string; name: string }) => {
+    setPhoto(result);
+    setPhotoPreview(result.path);
+    setPendingFile(null);
+    setStatus('Photo attached.');
+    setStatusKind('idle');
+  };
+
+  const onCropCancel = () => {
+    setPendingFile(null);
+    setPhotoPreview('');
+    setPhoto(null);
+    if (fileRef.current) fileRef.current.value = '';
   };
 
   const validate = () => {
@@ -343,17 +392,18 @@ export function AddReview() {
                   className="upload__input"
                   ref={fileRef}
                   onChange={onFileChange}
+                  disabled={Boolean(pendingFile)}
                 />
                 <label htmlFor="review-photo" className="upload__label">
                   <svg className="icon" aria-hidden="true">
                     <use href="#i-plus" />
                   </svg>
                   <span>
-                    <strong>{uploading ? 'Uploading…' : 'Choose an image'}</strong> from your computer
+                    <strong>{pendingFile ? 'Framing…' : 'Choose an image'}</strong> from your computer
                   </span>
                 </label>
                 {photoPreview ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- local preview object URL
+                  // eslint-disable-next-line @next/next/no-img-element -- the uploaded file or its local preview
                   <img className="upload__preview" src={photoPreview} alt="" />
                 ) : null}
                 {errors.photo ? (
@@ -364,6 +414,13 @@ export function AddReview() {
                   <p className="field__hint">JPG or PNG, up to 5 MB. Optional.</p>
                 )}
               </div>
+              {pendingFile ? (
+                <ReviewPhotoCropper
+                  file={pendingFile}
+                  onResult={onCropResult}
+                  onCancel={onCropCancel}
+                />
+              ) : null}
             </div>
           </div>
 

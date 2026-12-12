@@ -201,7 +201,7 @@ export default function MembershipModal({ tiers, gymEmail, label }: Props) {
         {step === 'tiers' ? (
           <div className="quote__body">
             <p className="quote__lede">
-              Same floor, three ways to hold the standard. Pick a pass — the exact terms come back from
+              Same floor, choose the pass that fits. Pick a pass — the exact terms come back from
               the team, not a bot.
             </p>
 
@@ -215,9 +215,12 @@ export default function MembershipModal({ tiers, gymEmail, label }: Props) {
                   <h3 className="pass-tier__name">{item.name}</h3>
                   <p className="pass-tier__price">{item.price}</p>
                   <ul className="pass-tier__benefits">
-                    {item.benefits.filter(Boolean).map((benefit, i) => (
-                      <li key={`${benefit}-${i}`}>{benefit}</li>
-                    ))}
+                    {(item.benefits ?? [])
+                      .map(benefit => String(benefit ?? '').trim())
+                      .filter(Boolean)
+                      .map((benefit, i) => (
+                        <li key={`${benefit}-${i}`}>{benefit}</li>
+                      ))}
                   </ul>
                   {item.note ? <p className="pass-tier__note">{item.note}</p> : null}
                   <button className="btn btn--lime btn--sm pass-tier__cta" type="button" onClick={() => pick(item)}>

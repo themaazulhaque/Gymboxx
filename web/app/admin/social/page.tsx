@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import CollectionManager, { type FieldDef } from '@/components/admin/CollectionManager';
 import { Badge, Notice, Thumb } from '@/components/admin/kit';
+import { isYouTubeUrl } from '@/lib/youtube';
 
 const TABS = [
   { id: 'social', label: 'Social posts' },
@@ -115,11 +116,20 @@ export default function AdminSocialPage() {
                 label: 'Source',
                 width: '110px',
                 render: item => {
+                  const url = String(item.url || '');
                   const kind = item.mediaType
-                    || (item.video || item.preview ? 'video' : (item.image || item.thumb) ? 'image' : item.url ? 'instagram' : null);
+                    || (item.video || item.preview
+                      ? 'video'
+                      : (item.image || item.thumb)
+                        ? 'image'
+                        : isYouTubeUrl(url)
+                          ? 'youtube'
+                          : item.url
+                            ? 'instagram'
+                            : null);
                   if (!kind) return <span className="cell-note">Legacy</span>;
-                  const tones = { image: 'ok', video: 'info', instagram: 'warn' } as const;
-                  const labels = { image: 'Image', video: 'Video', instagram: 'Instagram' } as const;
+                  const tones = { image: 'ok', video: 'info', instagram: 'warn', youtube: 'bad' } as const;
+                  const labels = { image: 'Image', video: 'Video', instagram: 'Instagram', youtube: 'YouTube' } as const;
                   return <Badge tone={tones[kind as keyof typeof tones]}>{labels[kind as keyof typeof labels]}</Badge>;
                 }
               },
@@ -217,11 +227,14 @@ export default function AdminSocialPage() {
       )}
 
       <Notice kind="info">
-        Three ways to fill a card. Upload an image (JPG, PNG, WebP, AVIF, GIF, or an iPhone
+        Four ways to fill a card. Upload an image (JPG, PNG, WebP, AVIF, GIF, or an iPhone
         HEIC/HEIF photo, which is converted to JPEG automatically); upload a video (MP4, MOV, M4V or
-        WebM — iPhone MOV is transcoded to browser-compatible MP4 and needs a cover image); or paste
-        a public Instagram Reel link, which Instagram itself renders on the site. Files are stored by
-        the API and served from <code>/uploads</code>. Stills up to 8 MB, video up to 100 MB.
+        WebM — iPhone MOV is transcoded to browser-compatible MP4 and needs a cover image); paste
+        a public Instagram Reel link; cover optional — without an uploaded cover, Instagram's generated reel
+        cover is used when available. An Instagram reel renders cover-only + Instagram logo; clicking opens the reel on Instagram; or paste
+        a public YouTube video link — it renders on the YouTube side, no file upload. Nothing
+        else from Instagram (play, likes, comments, embed) renders. Files are stored by the API and served from
+        <code>/uploads</code>. Stills up to 8 MB, video up to 100 MB.
       </Notice>
     </div>
   );

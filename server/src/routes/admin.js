@@ -5,6 +5,8 @@ import { Review } from '../models/Review.js';
 import { Trainer } from '../models/Trainer.js';
 import { Enquiry } from '../models/Enquiry.js';
 import { Activity } from '../models/Activity.js';
+import { SiteContent, SITE_CONTENT_DEFAULTS } from '../models/SiteContent.js';
+import { membershipSchema } from '../validators/schemas.js';
 import { logActivity, actorOf } from '../lib/activity.js';
 
 const router = Router();
@@ -64,6 +66,63 @@ router.get('/users', requireRole('owner', 'admin'), async (_req, res, next) => {
     next(error);
   }
 });
+
+/* ------------------------------------------------------------ membership */
+
+const membershipTiersOf = data => {
+  const tiers = data?.membership?.tiers;
+  return Array.isArray(tiers) ? tiers : null;
+};
+
+router.get('/membership', async (_req, res, next) => {
+  try {
+    const doc = await SiteContent.findOne({ key: 'main' }).lean();
+    const fallback = SITE_CONTENT_DEFAULTS?.membership?.tiers || [];
+    res.json({
+      ok: true,
+      items: membershipTiersOf(doc?.data) ?? fallback
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.put(
+  '/membership',
+  requireRole('owner', 'admin', 'editor'),
+  validate(membershipSchema),
+  async (req, res, next) => {
+    try {
+      const tiers = req.valid.body.tiers.map(tier => ({
+        name: tier.name.trim(),
+        validity: tier.validity.trim(),
+        price: tier.price.trim(),
+        benefits: tier.benefits.map(benefit => benefit.trim()).filter(Boolean),
+        note: tier.note.trim()
+      }));
+
+      /* Atomic array replacement. `$set` touches only `membership.tiers`;
+         every sibling in `membership` and `SiteContent.data` is preserved. */
+      await SiteContent.findOneAndUpdate(
+        { key: 'main' },
+        { $set: { 'data.membership.tiers': tiers } },
+        { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
+      );
+
+      await logActivity({
+        type: 'content.updated',
+        message: `Membership cards updated (${tiers.length} ${tiers.length === 1 ? 'card' : 'cards'})`,
+        actor: actorOf(req),
+        targetType: 'membership',
+        targetId: 'main'
+      });
+
+      res.json({ ok: true, items: tiers });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
 
 export default router;
 

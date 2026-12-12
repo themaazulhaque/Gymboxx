@@ -16,6 +16,7 @@ const NAV = [
   { href: '/admin/gallery', label: 'Gallery', hint: 'The room, frame by frame' },
   { href: '/admin/equipment', label: 'Equipment', hint: 'The kit on the floor' },
   { href: '/admin/social', label: 'Social & testimonials', hint: 'Reels, films, member slots' },
+  { href: '/admin/membership', label: 'Membership', hint: 'Membership passes + cards' },
   { href: '/admin/offers', label: 'Ticker', hint: 'Announcement strip' },
   { href: '/admin/settings', label: 'Account', hint: 'Password and session' }
 ];

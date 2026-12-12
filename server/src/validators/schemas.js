@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { youtubeVideoId } from '../lib/youtube.js';
 
 const trimmed = (max) => z.string().trim().max(max);
 const requiredText = (max, label) =>
@@ -123,12 +124,19 @@ export const enquiryUpdateSchema = z.object({
   })
 });
 
+/* Blank/null/omitted order means append on create / preserve on edit.
+   It must not be coerced to zero. */
+const optionalPosition = z.preprocess(
+  value => (value === '' || value === null || value === undefined ? undefined : value),
+  z.coerce.number().int().min(0).optional()
+);
+
 export const gallerySchema = z.object({
   body: z.object({
     image: requiredText(500, 'Image'),
     caption: trimmed(160).optional().default(''),
     alt: trimmed(240).optional().default(''),
-    position: z.coerce.number().int().min(0).optional(),
+    position: optionalPosition,
     published: z.coerce.boolean().optional()
   })
 });
@@ -180,8 +188,27 @@ export const instagramUrl = () =>
       }
     );
 
+/* --------------------------------------------------------------------------
+   YouTube links
+
+   Only a real public YouTube video URL is accepted. The id is extracted and
+   the embed re-built on `youtube-nocookie.com`, so a link to some other site
+   can never reach the embed renderer.
+   -------------------------------------------------------------------------- */
+
+/** A public YouTube video URL — watch, share, embed or Shorts link. */
+export const youtubeUrl = () =>
+  z
+    .string()
+    .trim()
+    .max(500)
+    .refine(value => youtubeVideoId(value) !== null, {
+      message:
+        'Paste a public YouTube video link — for example https://www.youtube.com/watch?v=XXXXXXXXXXX or https://youtu.be/XXXXXXXXXXX'
+    });
+
 /** The media source of a social card. */
-export const MEDIA_TYPES = ['image', 'video', 'instagram'];
+export const MEDIA_TYPES = ['image', 'video', 'instagram', 'youtube'];
 
 /** The fields a social card carries, before the media-source rules apply. */
 const socialBody = z.object({
@@ -247,6 +274,17 @@ const socialRules = (body) =>
         ctx.addIssue({ code: 'custom', path: ['url'], message: check.error.issues[0].message });
       }
     }
+
+    if (value.mediaType === 'youtube') {
+      if (!value.url) {
+        ctx.addIssue({ code: 'custom', path: ['url'], message: 'Paste the YouTube video URL.' });
+        return;
+      }
+      const check = youtubeUrl().safeParse(value.url);
+      if (!check.success) {
+        ctx.addIssue({ code: 'custom', path: ['url'], message: check.error.issues[0].message });
+      }
+    }
   });
 
 export const socialSchema = z.object({ body: socialRules(socialBody) });
@@ -300,6 +338,26 @@ export const offerSchema = z.object({
 
 export const offerUpdateSchema = z.object({
   body: offerSchema.shape.body.partial()
+});
+
+/* --------------------------------------------------------------------------
+   Membership passes
+   One card per tier, in the order shown in `MembershipModal`. All values are
+   plain display text; no pricing, checkout or invented plan terms are added.
+   -------------------------------------------------------------------------- */
+
+export const membershipTierSchema = z.object({
+  name: trimmed(120).min(1, 'Name is required'),
+  validity: trimmed(120).optional().default(''),
+  price: trimmed(120).optional().default(''),
+  benefits: z.array(trimmed(200)).max(12).optional().default([]),
+  note: trimmed(500).optional().default('')
+});
+
+export const membershipSchema = z.object({
+  body: z.object({
+    tiers: z.array(membershipTierSchema).max(12)
+  })
 });
 
 export const contentSchema = z.object({

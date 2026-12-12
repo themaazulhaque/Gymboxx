@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { SocialPost, Testimonial } from '@/lib/types';
+import { isYouTubeUrl, youtubeEmbedSrc, youtubeVideoId } from '@/lib/youtube';
 import SmartImage from './SmartImage';
 
 type AnyItem = SocialPost | Testimonial;
@@ -24,9 +25,9 @@ const deriveEmbed = (item: AnyItem) => {
   const url = (item as SocialPost).url || '';
 
   if (platform === 'youtube') {
-    const match = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([\w-]{6,})/);
-    if (match) {
-      return { kind: 'youtube', src: `https://www.youtube-nocookie.com/embed/${match[1]}?autoplay=1&rel=0` };
+    const id = youtubeVideoId(url);
+    if (id) {
+      return { kind: 'youtube', src: `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0` };
     }
   }
   if (platform === 'instagram') {
@@ -45,10 +46,13 @@ const deriveEmbed = (item: AnyItem) => {
  * Media source decides how a card behaves:
  *   image      — a plain image, nothing more
  *   video      — the cover, then the video itself on hover (or a tap on touch)
- *   instagram  — Instagram's own embed of the reel
+ *   instagram  — the reel's cover frame, linking to Instagram; when no admin
+ *                cover exists, Instagram's generated reel thumbnail is rendered
+ *   youtube    — a public YouTube video link, rendered through YouTube's player
  *
- * There is no click-to-enlarge, no lightbox and no modal: clicking a card never
- * opens a larger view. Only one video plays at a time.
+ * There is no click-to-enlarge, lightbox or play button on Instagram Reels.
+ * A centered Instagram logo identifies the source. Only one video plays at a
+ * time.
  */
 export function SocialGrid({ items }: { items: SocialPost[] }) {
   if (!items.length) return null;
@@ -86,9 +90,13 @@ export function TestimonialGrid({ items, handle }: { items: Testimonial[]; handl
  * ones so a record written by the old admin form still renders.
  */
 const mediaOf = (item: SocialPost) => {
-  const kind =
-    item.mediaType ||
-    (item.video || item.preview ? 'video' : (item.image || item.thumb ? 'image' : item.url ? 'instagram' : null));
+  let kind = item.mediaType || null;
+  if (!kind) {
+    if (item.video || item.preview) kind = 'video';
+    else if (item.image || item.thumb) kind = 'image';
+    else if (isYouTubeUrl(item.url)) kind = 'youtube';
+    else if (item.url) kind = 'instagram';
+  }
 
   return {
     kind,
@@ -99,21 +107,50 @@ const mediaOf = (item: SocialPost) => {
   };
 };
 
-/** Instagram's post id from a public post, reel or IGTV link. */
-function instagramId(url: string) {
-  const match = url.match(/instagram\.com\/(?:reel|p|tv|reels)\/([\w-]+)/i);
-  return match ? match[1] : null;
+function reelHref(url: string) {
+  const trimmed = (url || '').trim();
+  if (!trimmed) return '';
+  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+}
+
+/** Instagram's own camera logo, not the site's simplified `i-instagram`. */
+function InstagramLogo() {
+  return (
+    <svg viewBox="0 0 24 24" className="vcard__reel-logo-icon" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="vcard-instagram-logo-gradient" x1="1" y1="1" x2="0" y2="0">
+          <stop offset="0" stopColor="#FDF497" />
+          <stop offset="0.25" stopColor="#FD5949" />
+          <stop offset="0.55" stopColor="#D6249F" />
+          <stop offset="1" stopColor="#285AEB" />
+        </linearGradient>
+      </defs>
+      <rect width="24" height="24" rx="6" fill="url(#vcard-instagram-logo-gradient)" />
+      <rect x="4.6" y="4.6" width="14.8" height="14.8" rx="4.1" fill="none" stroke="#fff" strokeWidth="1.75" />
+      <circle cx="12" cy="12" r="3.45" fill="none" stroke="#fff" strokeWidth="1.75" />
+      <circle cx="17.45" cy="6.55" r="1.15" fill="#fff" />
+    </svg>
+  );
+}
+
+/** Instagram serves a public reel's generated JPEG cover at `/p/<id>/media`. */
+function instagramReelCoverSrc(url: string): string {
+  const match = (url || '').match(/instagram\.com\/(?:reel|p|tv|reels)\/([\w-]+)/i);
+  if (!match?.[1]) return '';
+  return `https://www.instagram.com/p/${match[1]}/media/?size=m`;
 }
 
 function SocialCard({ item }: { item: SocialPost }) {
   const platform = item.platform;
   const media = mediaOf(item);
-  const reel = media.kind === 'instagram' ? instagramId(media.url) : null;
 
   /* A card is interactive only when it holds playable media. An image is not a
-     control; an Instagram embed is (Instagram draws its own), a video is. */
+     control; an Instagram reel's cover links to the reel on Instagram; a
+     video is. */
   const hasVideo = media.kind === 'video' && Boolean(media.video);
-  const hasEmbed = media.kind === 'instagram' && Boolean(reel);
+  /* Instagram reels are cover-only. With no admin cover, render Instagram's
+     generated reel thumbnail rather than an embedded reel + player. */
+  const coverOnly = media.kind === 'instagram';
 
   return (
     <article
@@ -123,31 +160,70 @@ function SocialCard({ item }: { item: SocialPost }) {
     >
       <div className="vcard__media">
         {/* The cover is what is always shown first — for a video, an image, or
-            as the backdrop behind an Instagram embed. */}
-        {media.cover ? (
+            an Instagram reel. Instagram reels are cover-only; without an admin
+            cover, Instagram's generated reel thumbnail is used.
+            A YouTube video renders through YouTube's own player. */}
+        {media.kind === 'youtube' ? (
+          youtubeEmbedSrc(media.url) ? (
+            <iframe
+              className="vcard__youtube"
+              src={youtubeEmbedSrc(media.url)}
+              title={item.title || 'YouTube video'}
+              loading="lazy"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              referrerPolicy="strict-origin-when-cross-origin"
+              allowFullScreen
+            />
+          ) : null
+        ) : coverOnly ? (
+          <a
+            className="vcard__reel-link"
+            href={reelHref(media.url)}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Open ${item.title || 'Instagram reel'} on Instagram`}
+          >
+            {media.cover ? (
+              <SmartImage src={media.cover} alt="" width={900} height={1600} />
+            ) : instagramReelCoverSrc(media.url) ? (
+              <img
+                src={instagramReelCoverSrc(media.url)}
+                alt=""
+                width={900}
+                height={1600}
+                loading="lazy"
+                decoding="async"
+              />
+            ) : (
+              <span className="sr-only">Open on Instagram</span>
+            )}
+          </a>
+        ) : media.cover ? (
           <SmartImage src={media.cover} alt="" width={900} height={1600} />
         ) : null}
 
         {hasVideo ? (
           <HoverVideo src={media.video} poster={media.cover} label={item.title} />
         ) : null}
-
-        {hasEmbed ? (
-          <InstagramEmbed reelId={reel!} label={item.title || 'Instagram post'} />
-        ) : null}
       </div>
 
-      <div className="vcard__top">
-        <span className="vcard__index">{item.index}</span>
-        <span className="vcard__platform">
-          <svg className="icon" aria-hidden="true">
-            <use href={`#i-${platform}`} />
-          </svg>
-          {platform === 'instagram' ? 'IG' : 'YT'}
+      {coverOnly ? null : (
+        <div className="vcard__top">
+          <span className="vcard__index">{item.index}</span>
+          <span className="vcard__platform">
+            <svg className="icon" aria-hidden="true">
+              <use href={`#i-${platform}`} />
+            </svg>
+            {platform === 'instagram' ? 'IG' : 'YT'}
+          </span>
+        </div>
+      )}
+
+      {coverOnly ? (
+        <span className="vcard__reel-logo" aria-hidden="true">
+          <InstagramLogo />
         </span>
-      </div>
-
-      {hasVideo ? (
+      ) : hasVideo ? (
         <span className="vcard__play" aria-hidden="true">
           <svg className="icon">
             <use href="#i-play" />
@@ -155,23 +231,27 @@ function SocialCard({ item }: { item: SocialPost }) {
         </span>
       ) : null}
 
-      <div className="vcard__body">
-        <h4>{item.title}</h4>
-        <p className="vcard__meta">
-          <span>{item.caption}</span>
-          {hasVideo ? (
-            <>
-              <i />
-              <em className="vcard__preview">Hover to play</em>
-            </>
-          ) : (
-            <>
-              <i />
-              <em className="vcard__preview">{media.kind === 'instagram' ? 'Instagram' : 'Image'}</em>
-            </>
-          )}
-        </p>
-      </div>
+      {coverOnly ? null : (
+        <div className="vcard__body">
+          <h4>{item.title}</h4>
+          <p className="vcard__meta">
+            <span>{item.caption}</span>
+            {hasVideo ? (
+              <>
+                <i />
+                <em className="vcard__preview">Hover to play</em>
+              </>
+            ) : (
+              <>
+                <i />
+                <em className="vcard__source">
+                  {media.kind === 'youtube' ? 'YouTube' : media.kind === 'instagram' ? 'Instagram' : 'Image'}
+                </em>
+              </>
+            )}
+          </p>
+        </div>
+      )}
     </article>
   );
 }
@@ -475,53 +555,8 @@ function videoTypeFor(src: string) {
   return 'video/mp4';
 }
 
-/* ------------------------------------------------------- instagram embed */
+/* ------------------------------------------------------- testimonial preview */
 
-/**
- * Instagram's own embed of a public post or reel.
- *
- * This is the mechanism Instagram supports for putting a reel on another
- * site. Two honest limits are worth knowing: the iframe only renders for
- * public posts (a private or deleted one shows Instagram's own message inside
- * the frame), and Instagram controls the size and behaviour inside it — so the
- * frame is held to the card's aspect ratio rather than the other way round.
- * The URL is always built here from the parsed post id; an admin-supplied
- * embed URL is never used, so nothing arbitrary can be pointed at.
- */
-function InstagramEmbed({ reelId, label }: { reelId: string; label: string }) {
-  const [loaded, setLoaded] = useState(false);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    setLoaded(false);
-    setFailed(false);
-  }, [reelId]);
-
-  const src = `https://www.instagram.com/reel/${encodeURIComponent(reelId)}/embed/?cr=1&v=0&wp=0`;
-
-  return (
-    <div className="ig-embed">
-      <iframe
-        src={src}
-        title={`${label} — Instagram reel`}
-        loading="lazy"
-        allow="autoplay; clipboard-write; encrypted-media; picture-in-picture"
-        onLoad={() => setLoaded(true)}
-        onError={() => setFailed(true)}
-      />
-
-      {/* The cover stays behind the iframe so the grid never collapses while
-          Instagram is still drawing, or if it cannot. */}
-      {!loaded && !failed ? <span className="ig-embed__loading" aria-hidden="true" /> : null}
-
-      {failed ? (
-        <p className="ig-embed__failed">
-          Instagram could not load this reel. It may be private or deleted.
-        </p>
-      ) : null}
-    </div>
-  );
-}
 function InlinePreview({ src, poster, label }: { src: string; poster: string; label: string }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const toggleRef = useRef<HTMLButtonElement | null>(null);

@@ -23,6 +23,20 @@ body:has(.admin) {
   overflow-x: clip;
 }
 
+/* Buttons must break between words, never between letters. The public shell
+   sets `overflow-wrap:anywhere`, which otherwise reaches narrow admin flexes. */
+.admin button,
+.admin [role="button"],
+.admin .cell-link,
+.admin .media-a__upload,
+.admin .admin__view,
+.admin .admin__signout,
+.admin .login__reveal {
+  word-break: normal;
+  overflow-wrap: normal;
+  hyphens: none;
+}
+
 /* ------------------------------------------------------------------ top bar */
 
 .admin__top {
@@ -194,8 +208,11 @@ body:has(.admin) {
 
 .stack {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
+  width: 100%;
   max-width: 1180px;
+  min-width: 0;
 }
 
 .page-head__eyebrow {
@@ -397,6 +414,7 @@ body:has(.admin) {
 
 .filters__actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
 }
@@ -432,6 +450,9 @@ body:has(.admin) {
   align-items: center;
   justify-content: center;
   gap: 8px;
+  min-height: 44px;
+  min-width: 44px;
+  max-width: 100%;
   padding: 10px 18px;
   border-radius: 999px;
   border: 1px solid transparent;
@@ -440,6 +461,9 @@ body:has(.admin) {
   letter-spacing: 0.14em;
   text-transform: uppercase;
   white-space: nowrap;
+  word-break: normal;
+  overflow-wrap: normal;
+  hyphens: none;
 }
 
 .btn-a--sm {
@@ -517,8 +541,9 @@ body:has(.admin) {
 
 .form-a__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
   gap: 14px 18px;
+  min-width: 0;
 }
 
 .form-a__grid--single {
@@ -665,8 +690,12 @@ body:has(.admin) {
 .lines-a__remove,
 .pairs__remove {
   font-size: 14px;
-  padding: 6px 0;
+  padding: 6px 12px;
+  min-width: 44px;
+  min-height: 44px;
   text-align: center;
+  word-break: normal;
+  overflow-wrap: normal;
 }
 
 .pairs__add,
@@ -676,11 +705,14 @@ body:has(.admin) {
   border: 1px dashed var(--line);
   border-radius: 8px;
   padding: 8px 12px;
+  min-height: 44px;
   font-family: var(--mono, 'DM Mono', monospace);
   font-size: 10px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--muted-dark);
+  word-break: normal;
+  overflow-wrap: normal;
 }
 
 .pairs__add:hover,
@@ -693,6 +725,8 @@ body:has(.admin) {
   display: flex;
   gap: 14px;
   align-items: flex-start;
+  width: 100%;
+  min-width: 0;
 }
 
 .media-a__body {
@@ -703,12 +737,21 @@ body:has(.admin) {
 }
 
 .media-a__upload {
-  justify-self: start;
+  justify-self: stretch;
   position: relative;
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 999px;
-  padding: 8px 14px;
+  padding: 10px 14px;
+  width: auto;
+  max-width: 100%;
+  min-width: min(12rem, 100%);
+  min-height: 44px;
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: normal;
+  hyphens: none;
+  line-height: 1.35;
   font-family: var(--mono, 'DM Mono', monospace);
   font-size: 10px;
   letter-spacing: 0.12em;
@@ -716,6 +759,8 @@ body:has(.admin) {
   color: var(--bone);
   cursor: pointer;
 }
+
+.media-a__upload > span { display: block; }
 
 .media-a__upload:hover {
   border-color: var(--lime);
@@ -826,10 +871,18 @@ body:has(.admin) {
 }
 
 .cell-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
   color: var(--lime);
   text-decoration: underline;
   text-underline-offset: 3px;
   white-space: nowrap;
+  word-break: normal;
+  overflow-wrap: normal;
+  hyphens: none;
 }
 
 /* -------------------------------------------------------------------- badges */
@@ -995,13 +1048,14 @@ body:has(.admin) {
 }
 
 .modal-a__close {
-  width: 30px;
-  height: 30px;
+  width: 44px;
+  height: 44px;
   display: grid;
   place-items: center;
   border-radius: 8px;
   border: 1px solid var(--line);
   color: var(--bone);
+  flex: none;
 }
 
 .modal-a__close svg {
@@ -1245,6 +1299,7 @@ body:has(.admin) {
 }
 
 .tabs-a__btn {
+  min-height: 44px;
   padding: 9px 16px;
   border-radius: 999px;
   border: 1px solid var(--line);
@@ -1536,6 +1591,22 @@ body:has(.admin) {
   background-color: #061019;
 }
 
+/* Video result preview: scale + shift a real `<video>`, don't put a video URL
+   into `background-image`. */
+.cropper__preview--video {
+  position: relative;
+  overflow: hidden;
+}
+
+.cropper__preview-video {
+  position: absolute;
+  display: block;
+  max-width: none;
+  max-height: none;
+  object-fit: fill;
+  pointer-events: none;
+}
+
 .cropper__controls {
   display: flex;
   flex-wrap: wrap;
@@ -1743,6 +1814,21 @@ body:has(.admin) {
     flex-wrap: wrap;
   }
 
+  .media-a {
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .media-a__body {
+    width: 100%;
+  }
+
+  .media-a__upload {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
   .pairs__row,
   .lines-a__row {
     grid-template-columns: minmax(0, 1fr);
@@ -1767,8 +1853,7 @@ body:has(.admin) {
 
 /* ------------------------------------------- membership passes editor */
 
-/* The `tiers` field of ContentEditor — one card per pass, mirroring the
-   order they appear in the public quote window. */
+/* Membership passes editor — one card per pass, mirroring public order. */
 
 .tiers-a { display: grid; gap: 14px; }
 .tiers-a__card {
@@ -1794,6 +1879,25 @@ body:has(.admin) {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
+.tiers-a__actions { display: flex; justify-content: flex-end; margin-top: 4px; }
+.tiers-a__actions .btn-a { min-width: 44px; }
+.membership-actions { flex-wrap: wrap; margin-top: 14px; }
+.membership-actions .btn-a { max-width: 100%; }
+
+.benefit-a__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  gap: 8px;
+  align-items: start;
+}
+.benefit-a__row .field-a__error { grid-column: 1 / -1; }
+.benefit-a__row .pairs__remove { align-self: start; }
+
 @media (max-width: 900px) {
   .tiers-a__row { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .tiers-a__actions { justify-content: stretch; }
+  .tiers-a__actions .btn-a { width: 100%; }
+  .membership-actions .btn-a { width: 100%; }
 }

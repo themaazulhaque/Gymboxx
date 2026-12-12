@@ -6,6 +6,12 @@ const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
 
+  experimental: {
+    // Admin videos may reach 100 MB. Next.js proxies `/api/upload`, so its
+    // cloned-request buffer must not truncate uploads at the default 10 MB.
+    proxyClientMaxBodySize: 100 * 1024 * 1024
+  },
+
   // The browser only ever talks to the Next.js origin. `/api/*` and `/uploads/*`
   // are proxied to the Express + MongoDB backend, so session cookies stay
   // same-site and no CORS configuration is needed in production.

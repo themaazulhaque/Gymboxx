@@ -53,6 +53,7 @@ router.use(
     updateSchema: galleryUpdateSchema,
     listQuery: listQuerySchema,
     searchFields: ['caption', 'alt'],
+    sort: { position: 1, createdAt: 1, _id: 1 },
     activityType: 'gallery.updated',
     activity: {
       created: item => `Gallery frame added: ${item.caption || item.image}`,

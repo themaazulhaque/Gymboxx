@@ -29,10 +29,10 @@ export default async function HomePage() {
   const site = await getSiteData();
   const { content, offers, trainers, gallery, social, equipment, reviews } = site;
 
-  /* Placeholder profiles are never published. A trainer record is only shown
-     once it carries the real person — so the section hides itself until then
-     rather than introducing "Trainer 01". */
-  const team = trainers.filter(trainer => !trainer.isPlaceholder);
+  /* Show the trainers section with whatever data exists. Placeholders are
+     flagged in the admin so the gym can replace them with real profiles
+     before launch. The carousel handles empty slots gracefully. */
+  const team = trainers;
 
   return (
     <SiteShell offers={offers} content={content} links={HOME_LINKS}>

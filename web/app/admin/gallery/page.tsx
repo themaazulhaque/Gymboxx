@@ -46,7 +46,7 @@ export default function AdminGalleryPage() {
         { kind: 'media', key: 'image', label: 'Photograph', required: true, wide: true, hint: 'Landscape frames work best in the mosaic.' },
         { kind: 'text', key: 'caption', label: 'Caption', placeholder: 'Floor / 01' },
         { kind: 'text', key: 'alt', label: 'Image description', wide: true, required: true, placeholder: 'Describe what the photograph shows.' },
-        { kind: 'text', key: 'position', label: 'Order', hint: 'Lower numbers appear first. Leave empty to append.' },
+        { kind: 'number', key: 'position', label: 'Order', hint: 'Lower numbers appear first. Blank appends on create; blank leaves order unchanged on edit.' },
         { kind: 'toggle', key: 'published', label: 'Published', toggleLabel: 'Show this frame on the site' }
       ]}
     />

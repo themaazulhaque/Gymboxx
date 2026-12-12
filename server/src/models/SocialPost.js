@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { isYouTubeUrl } from '../lib/youtube.js';
 
 export const SOCIAL_PLATFORMS = ['instagram', 'youtube'];
 
@@ -12,6 +13,8 @@ export const SOCIAL_PLATFORMS = ['instagram', 'youtube'];
                   separate cover photograph shown before playback
      instagram  — an external Instagram post/reel URL, rendered through
                   Instagram's own embed
+     youtube    — an external YouTube video URL, rendered through
+                  YouTube's own embed
      null       — a legacy record from before media sources existed
 
    `image`, `video` and `cover` are the canonical fields. `thumb`, `preview`,
@@ -20,7 +23,7 @@ export const SOCIAL_PLATFORMS = ['instagram', 'youtube'];
    `resolveMedia()` folds both shapes into one answer for the renderer.
    -------------------------------------------------------------------------- */
 
-export const SOCIAL_MEDIA_TYPES = ['image', 'video', 'instagram'];
+export const SOCIAL_MEDIA_TYPES = ['image', 'video', 'instagram', 'youtube'];
 
 const socialPostSchema = new mongoose.Schema(
   {
@@ -63,10 +66,15 @@ export function resolveMedia(doc) {
 
   /* An explicit media type always wins. Otherwise infer from the legacy fields:
      a record with a preview clip is a video, one with only a thumbnail is an
-     image, and one with an Instagram link is an Instagram embed. */
-  const kind =
-    source.mediaType ||
-    (source.preview ? 'video' : source.image ? 'image' : source.thumb ? 'image' : source.embed || source.url ? 'instagram' : null);
+     image, one with a YouTube link is a YouTube video, and one with an
+     Instagram link is an Instagram embed. */
+  let kind = source.mediaType || null;
+  if (!kind) {
+    if (source.preview) kind = 'video';
+    else if (source.image || source.thumb) kind = 'image';
+    else if (isYouTubeUrl(source.url || '') || isYouTubeUrl(source.embed || '')) kind = 'youtube';
+    else if (source.embed || source.url) kind = 'instagram';
+  }
 
   return {
     ...source,

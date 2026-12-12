@@ -27,7 +27,7 @@ router.get('/site', async (_req, res, next) => {
       SiteContent.findOne({ key: 'main' }).lean(),
       Offer.find({ published: true }).sort({ position: 1 }).lean(),
       Trainer.find({ published: true }).sort({ position: 1 }).lean(),
-      GalleryItem.find({ published: true }).sort({ position: 1 }).lean(),
+      GalleryItem.find({ published: true }).sort({ position: 1, createdAt: 1, _id: 1 }).lean(),
       SocialPost.find({ published: true }).sort({ position: 1 }).lean(),
       Testimonial.find({ published: true }).sort({ position: 1 }).lean(),
       EquipmentItem.find({ published: true }).sort({ position: 1 }).lean(),

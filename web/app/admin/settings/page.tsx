@@ -9,7 +9,7 @@ import { Button, Card, Field, Notice, TextInput } from '@/components/admin/kit';
 export default function AdminSettingsPage() {
   const router = useRouter();
   const [user, setUser] = useState<AdminUser | null>(null);
-  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [users, setUsers] = useState<(AdminUser & { _id?: string })[]>([]);
   const [canSeeUsers, setCanSeeUsers] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState('');
@@ -173,7 +173,7 @@ export default function AdminSettingsPage() {
                 </thead>
                 <tbody>
                   {users.map(entry => (
-                    <tr key={entry.id}>
+                    <tr key={entry._id}>
                       <td>{entry.name}</td>
                       <td>{entry.email}</td>
                       <td>

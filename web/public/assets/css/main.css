@@ -1367,6 +1367,11 @@ main:focus { outline: none; }
   align-items: start;
 }
 .channel { min-width: 0; }
+/* Keep the split honest when a side is empty: Instagram left, YouTube right. */
+@media (min-width: 981px) {
+  .channel--ig { grid-column: 1; }
+  .channel--yt { grid-column: 2; }
+}
 .channel__head {
   display: flex;
   align-items: center;
@@ -1454,6 +1459,34 @@ main:focus { outline: none; }
 .vcard.tone-chrome .vcard__media::after {
   background: linear-gradient(180deg, rgba(5, 15, 22, 0.1) 0%, transparent 32%, transparent 46%, rgba(5, 15, 22, 0.9) 100%);
 }
+
+/* ---------------------------------------------------- instagram reel cards
+   Instagram reels render as a cover frame inside a link to the reel on
+   Instagram. With an admin cover, the picture itself is untouched. With no
+   admin cover, Instagram's generated reel thumbnail is used. An Instagram
+   logo identifies the source in the centre. No player, like or comment UI;
+   no tints. */
+.vcard[data-media="instagram"] .vcard__media::after { display: none; }
+.vcard[data-media="instagram"] .vcard__media img,
+.vcard[data-media="instagram"].vcard .vcard__media img,
+.vcard[data-media="instagram"]:hover .vcard__media img,
+.vcard.tone-chrome[data-media="instagram"] .vcard__media img,
+.vcard.tone-chrome[data-media="instagram"]:hover .vcard__media img {
+  filter: none !important;
+  mix-blend-mode: normal !important;
+  transform: none !important;
+}
+
+.vcard__reel-link {
+  display: block;
+  width: 100%;
+  height: 100%;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.vcard__reel-link:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
 .vcard__top {
   position: absolute;
   inset: 12px 12px auto;
@@ -1499,6 +1532,27 @@ main:focus { outline: none; }
 }
 .vcard__play .icon { width: 16px; height: 16px; }
 .vcard:hover .vcard__play { background: var(--lime); color: var(--ink); border-color: var(--lime); transform: scale(1.06); }
+
+/* Instagram Reels: brand logo in the centre, identifying source only.
+   No button chrome and no click blocking. */
+.vcard__reel-logo {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 3px 10px rgba(5, 15, 22, 0.45));
+  pointer-events: none;
+}
+.vcard__reel-logo-icon {
+  display: block;
+  width: 34px;
+  height: 34px;
+}
 .vcard__body {
   position: absolute;
   left: 12px;
@@ -1544,6 +1598,28 @@ main:focus { outline: none; }
 }
 .vcard__hit:focus-visible { outline-offset: -4px; }
 .vcard:hover .vcard__body h4 { text-decoration: underline; text-decoration-color: var(--lime); text-underline-offset: 4px; }
+
+/* ------------------------------------------------ YouTube video cards
+   A pasted public YouTube link renders through YouTube's own player, framed
+   to the horizontal card shape. The body sits under the player rather than
+   over it, so YouTube's own controls stay clickable. */
+.vcard[data-media="youtube"] .vcard__media::after { display: none; }
+.vcard[data-media="youtube"] .vcard__media { aspect-ratio: 16 / 9; }
+.vcard__youtube {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #000;
+}
+.vcard[data-media="youtube"] .vcard__body {
+  position: static;
+  inset: auto;
+  padding: 14px 16px 16px;
+}
+.vcard[data-media="youtube"] .vcard__body h4 { text-wrap: balance; }
 
 .social__links {
   display: flex;
@@ -1995,7 +2071,7 @@ main:focus { outline: none; }
   .gallery-item--b { grid-column: 1 / 2; aspect-ratio: 3 / 4; }
   .gallery-item--c { grid-column: 2 / 3; aspect-ratio: 3 / 4; }
   .gallery-tile { grid-column: 1 / -1; aspect-ratio: 1.7 / 1; order: 5; }
-  .gallery-item--d { grid-column: 1 / -1; aspect-ratio: 4 / 3; order: 6; }
+  .gallery-item--d { grid-column: 1 / -1; aspect-ratio: 4 / 3; }
   .gallery-strip { aspect-ratio: 3 / 1; }
   .reviews__list { grid-template-columns: 1fr; }
   .review--lead { grid-column: auto; }
@@ -2378,6 +2454,72 @@ main:focus { outline: none; }
 }
 .review--lead .review__avatar { width: 56px; height: 56px; }
 
+.review__avatar-btn {
+  all: unset;
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: zoom-in;
+  border-radius: 50%;
+}
+.review__avatar-btn:hover { cursor: zoom-in; }
+.review__avatar-btn:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 2px;
+}
+
+/* Review photo modal */
+.review-photo-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.9);
+  padding: 24px;
+  animation: fade-in 0.2s ease-out;
+}
+.review-photo-modal img {
+  max-width: 90vw;
+  max-height: 90vh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 8px;
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.5);
+}
+.review-photo-modal__close {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  z-index: 10;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+}
+.review-photo-modal__close:hover {
+  background: var(--lime);
+  border-color: var(--lime);
+  color: var(--ink);
+}
+.review-photo-modal__close svg {
+  width: 20px;
+  height: 20px;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 .review__who { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .review__who strong {
   font-family: var(--sans);
@@ -2586,6 +2728,185 @@ main:focus { outline: none; }
   background: var(--cobalt-dark);
 }
 .upload .field__hint { flex: 1 1 220px; }
+
+/* ---------------------------------------------------- review photo cropper */
+/* Circular, because the review avatar is a circle. The stage keeps the
+   photograph's own ratio so the window lines up with the picture at any size. */
+.rcrop {
+  display: grid;
+  gap: 14px;
+  grid-column: 1 / -1;
+  margin-top: 14px;
+  padding: clamp(14px, 2vw, 20px);
+  border: 1px solid var(--line-dark);
+  border-radius: 14px;
+  background: rgba(7, 20, 29, 0.55);
+}
+
+.rcrop__lede {
+  max-width: 60ch;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted-dark);
+}
+
+.rcrop__problem {
+  font: 400 9px/1.6 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #ff9b8a;
+}
+
+.rcrop__stage-wrap {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+}
+
+.rcrop__stage {
+  position: relative;
+  width: min(100%, calc(var(--rcrop-h, 46vh) * var(--rcrop-aspect, 1)));
+  max-width: 100%;
+  max-height: var(--rcrop-h, 46vh);
+  overflow: hidden;
+  border: 1px solid var(--line-dark-strong);
+  border-radius: 12px;
+  background: #061019;
+  user-select: none;
+  touch-action: none;
+}
+
+.rcrop__media {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.rcrop__loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: 400 9px/1 var(--mono);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted-dark);
+}
+
+.rcrop__window {
+  position: absolute;
+  border-radius: 50%;
+  border: 2px solid var(--lime);
+  box-shadow: 0 0 0 9999px rgba(6, 16, 25, 0.72);
+  cursor: move;
+}
+
+.rcrop__cross::before,
+.rcrop__cross::after {
+  content: "";
+  position: absolute;
+  background: rgba(240, 237, 228, 0.28);
+  pointer-events: none;
+}
+
+.rcrop__cross::before {
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  transform: translateX(-50%);
+}
+
+.rcrop__cross::after {
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 1px;
+  transform: translateY(-50%);
+}
+
+.rcrop__meta {
+  font: 400 8px/1.5 var(--mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted-dark);
+  text-align: center;
+}
+
+.rcrop__bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.rcrop__preview-wrap {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+
+.rcrop__preview {
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  border: 1px solid var(--line-dark-strong);
+  background-color: var(--cobalt-dark);
+  background-repeat: no-repeat;
+}
+
+.rcrop__preview-label {
+  font: 400 7px/1 var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted-dark);
+}
+
+.rcrop__zoom {
+  display: grid;
+  gap: 8px;
+  flex: 1 1 220px;
+  min-width: 0;
+  font: 400 9px/1 var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted-dark);
+}
+
+.rcrop__zoom input[type="range"] {
+  width: 100%;
+  accent-color: var(--lime);
+}
+
+.rcrop__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.rcrop__actions .btn {
+  min-height: 48px;
+  padding-left: 20px;
+  font-size: 10px;
+}
+
+@media (max-width: 640px) {
+  .rcrop {
+    --rcrop-h: 34vh;
+  }
+  .rcrop__actions .btn {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+  .rcrop__bottom {
+    justify-content: center;
+  }
+}
+
 
 .add-review__foot {
   grid-column: 1 / -1;

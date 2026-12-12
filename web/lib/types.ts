@@ -84,8 +84,8 @@ export interface SocialPost {
   published: boolean;
 }
 
-/** The three ways a social card can carry media. */
-export type SocialMediaType = 'image' | 'video' | 'instagram';
+/** The ways a social card can carry media. */
+export type SocialMediaType = 'image' | 'video' | 'instagram' | 'youtube';
 
 /** The normalised media the public renderer actually uses.
  *  Added by the API so a legacy record and a new one read the same way. */

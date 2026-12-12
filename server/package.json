@@ -10,7 +10,9 @@
     "start": "node src/index.js",
     "seed": "node src/scripts/seed.js",
     "seed:reset": "node src/scripts/seed.js --reset",
+    "seed:membership": "node src/scripts/seed-membership.js",
     "migrate:social-media": "node src/scripts/migrate-social-media.js",
+    "migrate:gallery-order": "node src/scripts/renumber-gallery-positions.js",
     "test:media": "node scripts/test-media.mjs",
     "test:schema": "node scripts/test-social-schema.mjs",
     "test:upload": "node scripts/test-upload.mjs"

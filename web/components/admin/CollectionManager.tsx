@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ApiError, crud } from '@/lib/adminApi';
+import { isYouTubeUrl } from '@/lib/youtube';
 import MediaCropper, { type CropResult } from './MediaCropper';
 import {
   Badge,
@@ -48,13 +49,15 @@ export type FieldDef =
     })
   | (BaseField & { kind: 'select'; options: SelectOption[] })
   | (BaseField & { kind: 'toggle'; toggleLabel?: string })
+  /* Blank means omitted. Non-blank values must be non-negative integers. */
+  | (BaseField & { kind: 'number'; placeholder?: string })
   | (BaseField & { kind: 'list'; placeholder?: string })
   | (BaseField & { kind: 'pairs' })
   /* One dynamic media block: pick a source, and only the fields that source
      needs are shown. Used by the social manager. */
   | (BaseField & {
       kind: 'mediaSource';
-      /** Field holding 'image' | 'video' | 'instagram'. */
+      /** Field holding 'image' | 'video' | 'instagram' | 'youtube'. */
       source: string;
       image: string;
       video: string;
@@ -153,16 +156,30 @@ export default function CollectionManager({
       else if (field.kind === 'list') next[field.key] = asList(item[field.key]).join(', ');
       else if (field.kind === 'pairs') next[field.key] = asPairs(item[field.key]);
       else if (field.kind === 'mediaSource') {
-        /* A record written before media sources existed is read as whatever the
-           old fields describe, so the edit form opens on the right source. */
-        const inferred =
-          asString(item[field.source]) ||
-          (asString(item.preview) ? 'video' : asString(item.image) || asString(item.thumb) ? 'image' : 'image');
+        /* An explicit mediaType always wins. Otherwise infer from the legacy fields:
+           a record with a preview clip is a video, one with only a thumbnail is an
+           image, one with a YouTube link is a YouTube video, and one with an
+           Instagram link is an Instagram embed. */
+        const explicit = asString(item[field.source]);
+        const url = asString(item.url);
+        const embed = asString(item.embed);
+        let inferred = explicit;
+        if (!inferred) {
+          if (asString(item.preview)) inferred = 'video';
+          else if (asString(item.image) || asString(item.thumb)) inferred = 'image';
+          else if (isYouTubeUrl(url) || isYouTubeUrl(embed)) inferred = 'youtube';
+          else if (url || embed) inferred = 'instagram';
+          else inferred = 'image';
+        }
         next[field.source] = inferred;
         next[field.image] = asString(item[field.image]) || asString(item.thumb);
         next[field.video] = asString(item[field.video]) || asString(item.preview);
         next[field.cover] = asString(item[field.cover]) || asString(item.thumb);
         next[field.url] = asString(item[field.url]);
+      }
+      else if (field.kind === 'number') {
+        const value = item[field.key];
+        next[field.key] = value === undefined || value === null || value === '' ? '' : String(value);
       }
       else if (field.kind === 'select' || field.kind === 'text' || field.kind === 'textarea' || field.kind === 'media') {
         next[field.key] = asString(item[field.key]);
@@ -179,6 +196,22 @@ export default function CollectionManager({
       const value = draft[field.key];
       if (field.kind === 'toggle') {
         payload[field.key] = value === true;
+        continue;
+      }
+      if (field.kind === 'number') {
+        const raw = String(value ?? '').trim();
+        /* Blank is meaningful: create appends; edit leaves order unchanged.
+           It must never be coerced to zero. */
+        if (raw === '') {
+          if (field.required) errors[field.key] = `${field.label} is required.`;
+          continue;
+        }
+        const numeric = Number(raw);
+        if (!Number.isInteger(numeric) || numeric < 0) {
+          errors[field.key] = `${field.label} must be a non-negative whole number.`;
+          continue;
+        }
+        payload[field.key] = numeric;
         continue;
       }
       if (field.kind === 'list') {
@@ -210,8 +243,8 @@ export default function CollectionManager({
         payload[field.source] = source;
         payload[field.image] = source === 'image' ? String(draft[field.image] ?? '').trim() : '';
         payload[field.video] = source === 'video' ? String(draft[field.video] ?? '').trim() : '';
-        payload[field.cover] = source === 'video' ? String(draft[field.cover] ?? '').trim() : '';
-        payload[field.url] = source === 'instagram' ? String(draft[field.url] ?? '').trim() : String(draft[field.url] ?? '').trim();
+        payload[field.cover] = source === 'image' || source === 'youtube' ? '' : String(draft[field.cover] ?? '').trim();
+        payload[field.url] = String(draft[field.url] ?? '').trim();
 
         if (source === 'image' && !payload[field.image]) {
           errors[field.image] = 'Upload an image, or choose a different media source.';
@@ -228,6 +261,14 @@ export default function CollectionManager({
           else if (!isInstagramUrl(link)) {
             errors[field.url] =
               'Paste a public Instagram post or reel link — for example https://www.instagram.com/reel/XXXXXXXX/';
+          }
+        }
+        if (source === 'youtube') {
+          const link = String(payload[field.url] ?? '');
+          if (!link) errors[field.url] = 'Paste the YouTube video URL.';
+          else if (!isYouTubeUrl(link)) {
+            errors[field.url] =
+              'Paste a public YouTube video link — for example https://www.youtube.com/watch?v=XXXXXXXXXXX';
           }
         }
         continue;
@@ -337,6 +378,22 @@ export default function CollectionManager({
             value={String(draft[field.key] ?? '')}
             onChange={value => setValue(field.key, value)}
             options={field.options}
+            invalid={Boolean(error)}
+            describedBy={error ? `${id}-error` : undefined}
+          />
+        </Field>
+      );
+    }
+
+    if (field.kind === 'number') {
+      return (
+        <Field key={field.key} label={field.label} htmlFor={id} hint={field.hint} error={error} wide={field.wide}>
+          <TextInput
+            id={id}
+            type="number"
+            value={String(draft[field.key] ?? '')}
+            placeholder={field.placeholder}
+            onChange={value => setValue(field.key, value)}
             invalid={Boolean(error)}
             describedBy={error ? `${id}-error` : undefined}
           />
@@ -467,6 +524,10 @@ export default function CollectionManager({
           onChange={(key, value) => setValue(key, value)}
           onSourceChange={value => {
             setValue(field.source, value);
+            /* Keep placement in sync: a YouTube video belongs on the
+               YouTube side; an Instagram reel on the Instagram side. */
+            if (value === 'youtube') setValue('platform', 'youtube');
+            else if (value === 'instagram') setValue('platform', 'instagram');
           }}
         />
       );
@@ -653,7 +714,12 @@ const MEDIA_SOURCES = [
   {
     value: 'instagram',
     label: 'Instagram Reel',
-    hint: 'Paste a public Reel or post link and Instagram renders it on the site.'
+    hint: 'Paste a public Reel or post link; cover optional. Without an uploaded cover, Instagram’s generated reel cover is used when available. An Instagram logo identifies it; no player overlay; clicking opens Instagram.'
+  },
+  {
+    value: 'youtube',
+    label: 'YouTube video',
+    hint: 'Paste a public YouTube video link. It renders on the YouTube side; no file upload.'
   }
 ] as const;
 
@@ -760,18 +826,50 @@ function MediaSourceField({
 
       {/* -------------------------------------------------------- instagram */}
       {source === 'instagram' ? (
+        <>
+          <Field
+            label="Instagram Reel URL"
+            htmlFor={`${id}-url`}
+            error={errors.url}
+            wide
+            hint="A public post, reel or IGTV link."
+          >
+            <TextInput
+              id={`${id}-url`}
+              value={url}
+              onChange={value => onChange('url', value)}
+              placeholder="https://www.instagram.com/reel/XXXXXXXX/"
+              invalid={Boolean(errors.url)}
+              describedBy={errors.url ? `${id}-url-error` : undefined}
+            />
+          </Field>
+          <UploadField
+            id={`${id}-cover`}
+            label="Reel cover"
+            accept={IMAGE_ACCEPT}
+            value={cover}
+            onChange={value => onChange('cover', value)}
+            error={errors.cover}
+            slot="instagram"
+            hint="Optional. The reel's cover frame. Without one, Instagram's generated reel cover is used when available. A centered Instagram logo identifies it; no player, like or comment UI renders."
+          />
+        </>
+      ) : null}
+
+      {/* ---------------------------------------------------------- youtube */}
+      {source === 'youtube' ? (
         <Field
-          label="Instagram Reel URL"
+          label="YouTube video URL"
           htmlFor={`${id}-url`}
           error={errors.url}
           wide
-          hint="A public post, reel or IGTV link. The reel is embedded on the site — nothing else is used from it."
+          hint="A public YouTube video link. Nothing to upload — YouTube hosts the video; it renders on the YouTube side."
         >
           <TextInput
             id={`${id}-url`}
             value={url}
             onChange={value => onChange('url', value)}
-            placeholder="https://www.instagram.com/reel/XXXXXXXX/"
+            placeholder="https://www.youtube.com/watch?v=XXXXXXXXXXX"
             invalid={Boolean(errors.url)}
             describedBy={errors.url ? `${id}-url-error` : undefined}
           />

@@ -11,6 +11,7 @@ import type {
   EquipmentItem,
   GalleryItem,
   ListResponse,
+  MembershipTier,
   Offer,
   Review,
   SiteCopy,
@@ -106,6 +107,14 @@ export const dashboard = {
     request<{ ok: boolean; items: ActivityEntry[] }>(`/api/admin/activity?limit=${limit}`)
 };
 
+/* --------------------------------------------------------------- membership */
+
+export const membership = {
+  list: () => request<{ ok: boolean; items: MembershipTier[] }>('/api/admin/membership'),
+  save: (tiers: MembershipTier[]) =>
+    request<{ ok: boolean; items: MembershipTier[] }>('/api/admin/membership', 'PUT', { tiers })
+};
+
 /* ------------------------------------------------------------------ reviews */
 
 export interface ReviewQuery {
@@ -165,7 +174,8 @@ export const collections = {
   testimonials: () => request<ListResponse<Testimonial>>(`/api/admin/testimonials?limit=${MAX_LIST}`),
   equipment: () => request<ListResponse<EquipmentItem>>(`/api/admin/equipment?limit=${MAX_LIST}`),
   offers: () => request<ListResponse<Offer>>(`/api/admin/offers?limit=${MAX_LIST}`),
-  users: () => request<{ ok: boolean; items: AdminUser[] }>('/api/admin/users')
+  users: () =>
+    request<{ ok: boolean; items: (AdminUser & { _id?: string })[] }>('/api/admin/users')
 };
 
 export const crud = {

@@ -65,6 +65,30 @@ const cases = [
     expectError: 'url'
   },
 
+  /* --- youtube --- */
+  {
+    label: 'youtube video URL',
+    body: { platform: 'youtube', mediaType: 'youtube', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }
+  },
+  {
+    label: 'youtube short share link',
+    body: { platform: 'youtube', mediaType: 'youtube', url: 'https://youtu.be/dQw4w9WgXcQ' }
+  },
+  {
+    label: 'youtube shorts link',
+    body: { platform: 'youtube', mediaType: 'youtube', url: 'https://www.youtube.com/shorts/dQw4w9WgXcQ' }
+  },
+  {
+    label: 'non-youtube URL',
+    body: { platform: 'youtube', mediaType: 'youtube', url: 'https://vimeo.com/123456' },
+    expectError: 'url'
+  },
+  {
+    label: 'youtube with no URL at all',
+    body: { platform: 'youtube', mediaType: 'youtube' },
+    expectError: 'url'
+  },
+
   /* --- legacy (no media type) --- */
   {
     label: 'legacy record — thumb + preview, no media type',
@@ -117,6 +141,11 @@ const updateCases = [
   {
     label: 'partial update to a bad instagram URL is rejected',
     body: { mediaType: 'instagram', url: 'https://vimeo.com/123' },
+    expectError: 'url'
+  },
+  {
+    label: 'partial update to a bad youtube URL is rejected',
+    body: { mediaType: 'youtube', url: 'https://vimeo.com/123' },
     expectError: 'url'
   }
 ];

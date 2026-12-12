@@ -73,8 +73,11 @@ export const crudRouter = ({
     try {
       const payload = { ...req.valid.body };
       if (model.schema.path('position') && payload.position === undefined) {
-        const count = await model.countDocuments();
-        payload.position = count;
+        /* Append after the highest existing order, not merely count documents:
+           deleted entries, hidden entries and gaps must not create ties. */
+        const highest = await model.findOne().sort({ position: -1 }).lean();
+        const currentMax = Number((highest || {}).position);
+        payload.position = Number.isFinite(currentMax) && currentMax >= 0 ? currentMax + 1 : 0;
       }
       const item = await model.create(payload);
 
@@ -100,7 +103,12 @@ export const crudRouter = ({
       const item = await model.findById(req.params.id);
       if (!item) throw new HttpError(404, `That ${label} could not be found`);
 
-      item.set({ ...req.valid.body });
+      /* Blank optional fields arrive as omitted/undefined; never overwrite an
+         existing value with undefined. Explicit zero remains a real value. */
+      const patch = Object.fromEntries(
+        Object.entries(req.valid.body || {}).filter(([, value]) => value !== undefined)
+      );
+      item.set(patch);
       await item.save();
 
       if (activity) {

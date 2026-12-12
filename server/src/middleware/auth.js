@@ -10,10 +10,11 @@ export const signToken = user =>
   });
 
 export const setAuthCookie = (res, token) => {
+  const isLocalhost = !env.isProd;
   res.cookie(AUTH_COOKIE, token, {
     httpOnly: true,
-    sameSite: 'lax',
-    secure: env.isProd,
+    sameSite: isLocalhost ? 'none' : 'lax',
+    secure: isLocalhost ? true : env.isProd,
     maxAge: 1000 * 60 * 60 * 8,
     path: '/'
   });
