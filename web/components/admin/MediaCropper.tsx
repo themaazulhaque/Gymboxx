@@ -44,6 +44,12 @@ export interface MediaCropperProps {
   kind?: 'image' | 'video';
   label: string;
   open?: boolean;
+  /**
+   * True when the website — not the administrator — owns the shape. The frame's
+   * ratio is then read from the slot registry and cannot be changed here: the
+   * only choices left are where the window sits inside it and how far it zooms.
+   */
+  lockRatio?: boolean;
   onResult: (result: CropResult) => void;
   onCancel: () => void;
 }
@@ -142,6 +148,7 @@ export default function MediaCropper({
   kind = 'image',
   label,
   open = true,
+  lockRatio = false,
   onResult,
   onCancel
 }: MediaCropperProps) {
@@ -152,6 +159,7 @@ export default function MediaCropper({
   const [posterAt, setPosterAt] = useState<number | null>(null);
   const [duration, setDuration] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const [percent, setPercent] = useState<number | null>(null);
   const [problem, setProblem] = useState('');
   const [previewUrl, setPreviewUrl] = useState('');
   const [loadingMedia, setLoadingMedia] = useState(true);
@@ -224,6 +232,21 @@ export default function MediaCropper({
     },
     [ratio]
   );
+
+  /* The slot's ratio can arrive after the file has already been measured —
+     both requests start together, and the registry is the slower one. If the
+     window was sized before the ratio was known, it is full-frame and does not
+     match the slot, so the crop would silently ignore the shape. Re-centre
+     only when the current window no longer fits the ratio, so dragging and
+     zooming (which preserve it) are never undone. */
+  useEffect(() => {
+    if (!frame || !ratio) return;
+    setRect(current => {
+      const currentRatio = (current.w * frame.width) / (current.h * frame.height);
+      if (Math.abs(currentRatio - ratio) < 0.005) return current;
+      return centeredRect(frame.width / frame.height, ratio);
+    });
+  }, [frame, ratio]);
 
   /* ------------------------------------------------------------- dragging */
   const startDrag = (mode: 'move') => (event: React.PointerEvent) => {
@@ -314,9 +337,65 @@ export default function MediaCropper({
     }
   };
 
+  /**
+   * Sets the window to `share` (0–1) of the largest window this frame can hold
+   * at the chosen ratio, keeping its centre where it is. This is the geometry
+   * behind both the zoom slider and the wheel — the crop sent to the server and
+   * the result preview always read the same `rect`, so they cannot disagree.
+   */
+  const resizeWindow = useCallback(
+    (share: number) => {
+      if (!frame || !ratio) return;
+      const maxShare = maxWindowShare(ratio, frame.width, frame.height);
+      const width = Math.max(0.05, clamp(share, 0.05, 1) * maxShare);
+      const height = (width * frame.width) / (ratio * frame.height);
+      setRect(current => {
+        const cx = current.x + current.w / 2;
+        const cy = current.y + current.h / 2;
+        return {
+          x: clamp(cx - width / 2, 0, 1 - width),
+          y: clamp(cy - height / 2, 0, 1 - height),
+          w: width,
+          h: height
+        };
+      });
+    },
+    [frame, ratio]
+  );
+
+  /** Puts the window back to the largest centred crop for the slot. */
+  const resetWindow = useCallback(() => {
+    if (!frame) return;
+    setRect(centeredRect(frame.width / frame.height, ratio ?? frame.width / frame.height));
+  }, [frame, ratio]);
+
+  /* The window's size as a share of the largest one this frame can hold:
+     1 is fully zoomed out, small values are tight crops. */
+  const zoomShare =
+    frame && ratio && rect.w > 0
+      ? clamp(rect.w / Math.max(0.0001, maxWindowShare(ratio, frame.width, frame.height)), 0.05, 1)
+      : 1;
+
+  /* Wheel-to-zoom. A native listener is used so `preventDefault` is honoured:
+     a React `onWheel` is passive at the root and would scroll the modal behind
+     the stage while the window grew. */
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage || !frame || !ratio) return;
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const share = rect.w / Math.max(0.0001, maxWindowShare(ratio, frame.width, frame.height));
+      /* Wheel up moves closer in: zoom is the mirror of the window share. */
+      resizeWindow(share + (event.deltaY < 0 ? -0.08 : 0.08));
+    };
+    stage.addEventListener('wheel', onWheel, { passive: false });
+    return () => stage.removeEventListener('wheel', onWheel);
+  }, [frame, ratio, rect.w, resizeWindow]);
+
   /* ------------------------------------------------------------- applying */
   const apply = async () => {
     setBusy(true);
+    setPercent(null);
     setProblem('');
     try {
       const options: UploadOptions = {
@@ -329,7 +408,7 @@ export default function MediaCropper({
         posterAt: posterAt ?? 0
       };
       const result = file
-        ? await uploadFramed(file, options)
+        ? await uploadFramed(file, options, progress => setPercent(progress.percent))
         : source
           ? await recropMedia(source, options)
           : null;
@@ -359,8 +438,10 @@ export default function MediaCropper({
     <Modal title={`Frame the ${slotLabel(purpose)}`} onClose={onCancel} open={open} wide>
       <div className="cropper">
         <p className="cropper__lede">
-          {label}: drag the window to the part that should be kept. The shape is locked to the
-          layout slot, so the photograph or clip cannot arrive the wrong way round.
+          {label}: drag the window to the part that should be kept.
+          {lockRatio
+            ? ' The frame is fixed by the layout — position and zoom are yours, the shape is not.'
+            : ' The shape is locked to the layout slot, so the photograph or clip cannot arrive the wrong way round.'}
         </p>
 
         {problem ? <Notice kind="error">{problem}</Notice> : null}
@@ -410,6 +491,18 @@ export default function MediaCropper({
                 alt=""
                 draggable={false}
                 onLoad={event => onMeasure(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight)}
+                onError={() => {
+                  /* Chrome and Firefox cannot decode HEIC/HEIF stills, so an
+                     iPhone photo would otherwise leave an empty stage and a
+                     disabled button with no explanation. The server accepts
+                     and stores the file, but the crop cannot be drawn here. */
+                  const looksHeic = /heic|heif/i.test(`${file?.name || ''} ${file?.type || ''}`);
+                  setProblem(
+                    looksHeic
+                      ? 'This browser cannot preview HEIC/HEIF photos. Convert it to JPG or PNG (or open the panel in Safari), then frame it.'
+                      : 'That image could not be decoded in this browser. Try a JPG, PNG or WebP file.'
+                  );
+                }}
               />
             ) : null}
 
@@ -442,6 +535,7 @@ export default function MediaCropper({
               {frame.width} × {frame.height}
               {ratio ? ` · framed at ${ratioLabel(ratio)}` : ''}
               {rect ? ` · ${Math.round(rect.w * rect.h * 100)}% of the frame kept` : ''}
+              {lockRatio ? ' · frame fixed' : ''}
             </p>
           ) : null}
         </div>
@@ -482,52 +576,75 @@ export default function MediaCropper({
         ) : null}
 
         <div className="cropper__controls">
-          <label className="cropper__control">
-            <span>Slot shape</span>
-            <select
-              className="input-a input-a--select"
-              value={ratio ?? ''}
-              onChange={event => changeRatio(Number(event.target.value))}
-              disabled={!choices.length}
-            >
-              {choices.map(choice => (
-                <option key={choice.key} value={choice.value}>
-                  {ratioLabel(choice.value)}
-                </option>
-              ))}
-            </select>
-          </label>
+          {lockRatio ? (
+            /* The shape is the website's, not the administrator's. The frame it
+               belongs to is stated rather than offered, so there is nothing to
+               change by accident. */
+            <p className="cropper__control cropper__control--fixed">
+              <span>Frame</span>
+              <em>
+                {slotLabel(purpose)} · {ratio ? ratioLabel(ratio) : 'loading…'} · fixed by the layout
+              </em>
+            </p>
+          ) : (
+            <label className="cropper__control">
+              <span>Slot shape</span>
+              <select
+                className="input-a input-a--select"
+                value={ratio ?? ''}
+                onChange={event => changeRatio(Number(event.target.value))}
+                disabled={!choices.length}
+              >
+                {choices.map(choice => (
+                  <option key={choice.key} value={choice.value}>
+                    {ratioLabel(choice.value)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
 
           {frame && ratio ? (
-            <label className="cropper__control">
-              <span>Crop size</span>
-              <input
-                className="input-a"
-                type="range"
-                min={10}
-                max={100}
-                step={1}
-                value={Math.round((rect.w / maxWindowShare(ratio, frame.width, frame.height)) * 100)}
-                onChange={event => {
-                  /* The share is of the largest window this frame can hold at
-                     this ratio, so 100% always means "as large as it fits". */
-                  const width = Math.max(
-                    0.05,
-                    (Number(event.target.value) / 100) * maxWindowShare(ratio, frame.width, frame.height)
-                  );
-                  const height = (width * frame.width) / (ratio * frame.height);
-                  setRect({
-                    x: clamp(rect.x, 0, 1 - width),
-                    y: clamp(rect.y, 0, 1 - height),
-                    w: width,
-                    h: height
-                  });
-                }}
-              />
+            <div className="cropper__control">
+              <span>Zoom</span>
+              <div className="cropper__zoom">
+                <button
+                  type="button"
+                  aria-label="Zoom out"
+                  onClick={() => resizeWindow(zoomShare + 0.1)}
+                  disabled={zoomShare >= 0.999}
+                >
+                  −
+                </button>
+                <input
+                  className="input-a"
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={1}
+                  aria-label="Zoom"
+                  value={Math.round((1 - zoomShare) * 100)}
+                  /* The slider reads as zoom: right means closer in, which is a
+                     smaller window. `zoomShare` is the share of the largest
+                     window, so the two are mirror images of each other. */
+                  onChange={event => resizeWindow(1 - Number(event.target.value) / 100)}
+                />
+                <button
+                  type="button"
+                  aria-label="Zoom in"
+                  onClick={() => resizeWindow(zoomShare - 0.1)}
+                  disabled={zoomShare <= 0.101}
+                >
+                  +
+                </button>
+                <button type="button" className="cropper__reset" onClick={resetWindow}>
+                  Reset
+                </button>
+              </div>
               <em>
                 {Math.round(rect.w * frame.width)} × {Math.round(rect.h * frame.height)} px
               </em>
-            </label>
+            </div>
           ) : null}
 
           {showVideo ? (
@@ -554,12 +671,29 @@ export default function MediaCropper({
 
         <div className="cropper__actions">
           <Button onClick={apply} disabled={busy || !frame} loading={busy}>
-            {busy ? 'Framing…' : 'Frame and use'}
+            {busy
+              ? percent !== null && percent < 100
+                ? `Uploading ${percent}%`
+                : 'Framing…'
+              : 'Frame and use'}
           </Button>
           <Button variant="ghost" onClick={onCancel} disabled={busy}>
             Cancel
           </Button>
         </div>
+
+        {busy && percent !== null ? (
+          <div
+            className="cropper__progress"
+            role="progressbar"
+            aria-label="Upload progress"
+            aria-valuenow={percent}
+            aria-valuemin={0}
+            aria-valuemax={100}
+          >
+            <span style={{ width: `${percent}%` }} />
+          </div>
+        ) : null}
       </div>
     </Modal>
   );

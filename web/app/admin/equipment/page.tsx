@@ -50,7 +50,19 @@ export default function AdminEquipmentPage() {
       fields={[
         { kind: 'text', key: 'title', label: 'Title', placeholder: 'Free weights' },
         { kind: 'text', key: 'subtitle', label: 'Subtitle', placeholder: 'Barbells · dumbbells · racks' },
-        { kind: 'media', key: 'image', label: 'Photograph', required: true, wide: true, hint: 'One photograph per item — the mosaic layout never repeats an image.' },
+        {
+          kind: 'media',
+          key: 'image',
+          label: 'Photograph',
+          required: true,
+          wide: true,
+          slot: 'equipment',
+          lockRatio: true,
+          ratioKey: 'ratio',
+          hint: 'Every equipment plate is one fixed shape, 3:4 portrait — position the photograph inside it and zoom as far as you need. What you see is what is stored.'
+        },
+        { kind: 'hidden', key: 'ratio', label: 'Plate shape' },
+        { kind: 'hidden', key: 'slot', label: 'Plate slot' },
         { kind: 'text', key: 'alt', label: 'Image description', wide: true, required: true, placeholder: 'Describe what the photograph shows.' },
         { kind: 'text', key: 'position', label: 'Order', hint: 'Lower numbers appear first.' },
         { kind: 'toggle', key: 'published', label: 'Published', toggleLabel: 'Show this item on the site' }

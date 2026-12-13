@@ -1,11 +1,11 @@
 import { Router } from 'express';
-import rateLimit from 'express-rate-limit';
-import env from '../config/env.js';
+import { authLimiter } from '../middleware/rateLimit.js';
 import { User } from '../models/User.js';
 import {
   AUTH_COOKIE,
   clearAuthCookie,
   requireAuth,
+  revokeSessions,
   setAuthCookie,
   signToken
 } from '../middleware/auth.js';
@@ -20,13 +20,8 @@ import { logActivity } from '../lib/activity.js';
 
 const router = Router();
 
-const loginLimiter = rateLimit({
-  windowMs: 10 * 60 * 1000,
-  limit: 10,
-  standardHeaders: 'draft-7',
-  legacyHeaders: false,
-  message: { ok: false, error: 'Too many sign-in attempts. Try again in a few minutes.' }
-});
+/* Sign-in, first-run setup and password changes share the strict limiter from
+   middleware/rateLimit.js, so the numbers live in the environment. */
 
 /** Current session — the admin panel calls this on boot. */
 router.get('/me', async (req, res, next) => {
@@ -53,7 +48,7 @@ router.get('/me', async (req, res, next) => {
  * First-run setup. Only works while no admin account exists — once one does,
  * the endpoint is permanently closed and staff are added by an existing owner.
  */
-router.post('/setup', loginLimiter, validate(setupSchema), async (req, res, next) => {
+router.post('/setup', authLimiter, validate(setupSchema), async (req, res, next) => {
   try {
     const existing = await User.countDocuments();
     if (existing > 0) {
@@ -86,7 +81,7 @@ router.post('/setup', loginLimiter, validate(setupSchema), async (req, res, next
 });
 
 /** Sign in. Rate limited, and generic errors so accounts cannot be probed. */
-router.post('/login', loginLimiter, validate(loginSchema), async (req, res, next) => {
+router.post('/login', authLimiter, validate(loginSchema), async (req, res, next) => {
   try {
     const { email, password } = req.valid.body;
     const user = await User.findOne({ email }).select('+passwordHash');
@@ -121,12 +116,32 @@ router.post('/login', loginLimiter, validate(loginSchema), async (req, res, next
   }
 });
 
-router.post('/logout', async (req, res) => {
-  clearAuthCookie(res);
-  res.json({ ok: true });
+/**
+ * Sign out.
+ *
+ * The cookie is cleared here, and every token this account is holding is
+ * retired on the server, so a token captured earlier cannot be replayed after
+ * the visitor has signed out. When the presented token is already invalid the
+ * request is still answered successfully — clearing a cookie is not an error.
+ */
+router.post('/logout', async (req, res, next) => {
+  try {
+    if (req.user) {
+      await revokeSessions(req.user);
+      await logActivity({
+        type: 'auth.logout',
+        message: `${req.user.email} signed out`,
+        actor: req.user.email
+      });
+    }
+    clearAuthCookie(res);
+    res.json({ ok: true });
+  } catch (error) {
+    next(error);
+  }
 });
 
-router.post('/change-password', requireAuth, validate(changePasswordSchema), async (req, res, next) => {
+router.post('/change-password', requireAuth, authLimiter, validate(changePasswordSchema), async (req, res, next) => {
   try {
     const { currentPassword, newPassword } = req.valid.body;
     const user = await User.findById(req.user._id).select('+passwordHash');
@@ -137,6 +152,13 @@ router.post('/change-password', requireAuth, validate(changePasswordSchema), asy
 
     await user.setPassword(newPassword);
     await user.save();
+
+    /* A password change ends every existing session, including this one, so a
+       borrowed device is signed out along with the change. A fresh token is
+       issued immediately so the administrator is not thrown out mid-action. */
+    await revokeSessions(user);
+    const renewed = signToken({ ...user.toObject(), tokenVersion: user.tokenVersion + 1 });
+    setAuthCookie(res, renewed);
 
     await logActivity({
       type: 'auth.login',
@@ -151,4 +173,3 @@ router.post('/change-password', requireAuth, validate(changePasswordSchema), asy
 });
 
 export default router;
-export { AUTH_COOKIE, env };

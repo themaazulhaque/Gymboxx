@@ -1,15 +1,19 @@
 import { Router } from 'express';
 import crypto from 'node:crypto';
-import rateLimit from 'express-rate-limit';
 import { Review } from '../models/Review.js';
 import { Enquiry } from '../models/Enquiry.js';
 import { validate } from '../middleware/validate.js';
 import { enquirySchema, reviewSubmitSchema } from '../validators/schemas.js';
 import { upload, uploadRootDir } from '../middleware/upload.js';
+import { enquiryLimiter, publicUploadLimiter } from '../middleware/rateLimit.js';
 import { IMAGE_MIME, imageNeedsConversion } from '../lib/media.js';
+import { publishMedia } from '../lib/storage.js';
 import { HttpError } from '../middleware/error.js';
 import env from '../config/env.js';
 import { logActivity } from '../lib/activity.js';
+import { notifyUsers } from '../lib/push.js';
+import { emitEnquiry } from '../lib/realtime.js';
+import { User } from '../models/User.js';
 import sharp from 'sharp';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -215,14 +219,6 @@ router.post('/reviews', validate(reviewSubmitSchema), async (req, res, next) => 
 });
 
 /** Light rate limiting — this endpoint is reachable from the public site. */
-const enquiryLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000,
-  limit: 10,
-  standardHeaders: 'draft-7',
-  legacyHeaders: false,
-  message: { ok: false, error: 'Too many requests from this connection. Try again later.' }
-});
-
 /** Public membership enquiry. Stored and visible in the admin panel. */
 router.post('/enquiries', enquiryLimiter, validate(enquirySchema), async (req, res, next) => {
   try {
@@ -246,6 +242,24 @@ router.post('/enquiries', enquiryLimiter, validate(enquirySchema), async (req, r
       targetId: enquiry._id.toString()
     });
 
+    /* Both notification channels are raised only now, after the enquiry exists,
+       and neither is awaited: a slow or unreachable channel must never delay
+       the visitor's confirmation, and a failure inside one cannot undo the
+       save. A failure is logged and dropped — the enquiry is already safe. */
+    try {
+      emitEnquiry(enquiry);
+    } catch (error) {
+      console.error(`[enquiry] realtime notification failed: ${error?.message || error}`);
+    }
+
+    const admins = User.find({ role: { $in: ['owner', 'admin'] } }).select('_id').lean();
+    admins
+      .then(users => notifyUsers(users.map(user => user._id), enquiry))
+      .catch(error => {
+        /* Logged and dropped. The enquiry itself is safely stored. */
+        console.error(`[enquiry] notification failed: ${error?.message || error}`);
+      });
+
     res.status(201).json({
       ok: true,
       message: 'Thanks — the team will get back to you.',
@@ -258,13 +272,7 @@ router.post('/enquiries', enquiryLimiter, validate(enquirySchema), async (req, r
 
 /* ------------------------------------------------------------- photo upload */
 
-const uploadLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000,
-  limit: 20,
-  standardHeaders: 'draft-7',
-  legacyHeaders: false,
-  message: { ok: false, error: 'Too many uploads from this connection. Try again later.' }
-});
+const uploadLimiter = publicUploadLimiter;
 
 /**
  * Upload for the optional profile photo on a review.
@@ -303,13 +311,18 @@ router.post('/upload', uploadLimiter, upload.single('file'), async (req, res, ne
         throw new HttpError(415, `Unsupported file type: ${mime}`);
       }
 
+      /* Same storage adapter as the admin upload: Cloudinary in production,
+         local disk in development. */
+      media = await publishMedia(media);
+
       await logActivity({
         type: 'content.updated',
         message: `Review photo uploaded: ${req.file.originalname}${media.cropped ? ` (cropped to ${media.shape})` : ''}`,
         actor: 'public'
       });
 
-      return res.status(201).json({ ok: true, ...media });
+      const { sourcePath: _workingPath, ...record } = media;
+      return res.status(201).json({ ok: true, ...record });
     } catch (error) {
       removeQuietly(uploaded);
       for (const file of created) removeQuietly(file);

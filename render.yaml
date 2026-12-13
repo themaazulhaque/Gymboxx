@@ -1,0 +1,84 @@
+# ---------------------------------------------------------------------------
+# Render Blueprint - GYMBOXX RELOADED API
+#
+# Deploy: Render Dashboard -> New -> Blueprint -> pick this repository.
+# Render reads this file, creates the service below and asks for every value
+# marked `sync: false` (secrets are never stored in git).
+#
+# The front end is deployed separately on Vercel; see docs/DEPLOYMENT.md.
+# ---------------------------------------------------------------------------
+services:
+  - type: web
+    name: gymboxx-api
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: server
+    buildCommand: npm ci
+    startCommand: npm start
+    # UptimeRobot and Render's own checks poll this. It is answered before
+    # CORS, body parsing and rate limiting, and never waits on MongoDB.
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+
+      # Where the API is publicly reachable. Render sets RENDER_EXTERNAL_URL
+      # automatically; set PUBLIC_URL only when a custom domain is in front.
+      - key: PUBLIC_URL
+        sync: false
+
+      # Front end origin(s). Comma-separated; `https://*.vercel.app` accepts
+      # preview deployments. Required for cross-origin calls and sockets.
+      - key: CORS_ORIGIN
+        sync: false
+      - key: SITE_URL
+        sync: false
+
+      # Database - MongoDB Atlas connection string.
+      - key: MONGODB_URI
+        sync: false
+
+      # Session secret - a long random hex string.
+      - key: JWT_SECRET
+        sync: false
+
+      # Session cookie: same-origin through the Vercel rewrite uses lax.
+      - key: COOKIE_SAMESITE
+        value: lax
+      - key: COOKIE_SECURE
+        value: true
+
+      # First admin account (used by `npm run seed` only).
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: ADMIN_NAME
+        value: GYMBOXX Admin
+
+      # Cloudinary - real credentials make uploads persistent. Leave unset to
+      # fall back to the local mock adapter (ephemeral on Render).
+      - key: MEDIA_DRIVER
+        value: auto
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: CLOUDINARY_FOLDER
+        value: gymboxx
+
+      # Uploads are processed in /tmp and published to Cloudinary.
+      - key: UPLOAD_DIR
+        value: /tmp/gymboxx-uploads
+
+      # Web Push (optional). Leave unset to keep notifications off.
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT
+        sync: false

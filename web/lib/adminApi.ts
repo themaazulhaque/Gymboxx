@@ -11,6 +11,7 @@ import type {
   EquipmentItem,
   GalleryItem,
   ListResponse,
+  MembershipSettings,
   MembershipTier,
   Offer,
   Review,
@@ -110,9 +111,14 @@ export const dashboard = {
 /* --------------------------------------------------------------- membership */
 
 export const membership = {
-  list: () => request<{ ok: boolean; items: MembershipTier[] }>('/api/admin/membership'),
-  save: (tiers: MembershipTier[]) =>
-    request<{ ok: boolean; items: MembershipTier[] }>('/api/admin/membership', 'PUT', { tiers })
+  list: () =>
+    request<{ ok: boolean; items: MembershipTier[]; settings: MembershipSettings }>('/api/admin/membership'),
+  save: (tiers: MembershipTier[], settings: MembershipSettings) =>
+    request<{ ok: boolean; items: MembershipTier[]; settings: MembershipSettings }>(
+      '/api/admin/membership',
+      'PUT',
+      { tiers, settings }
+    )
 };
 
 /* ------------------------------------------------------------------ reviews */
@@ -223,10 +229,8 @@ export async function uploadFile(
         onProgress?.({ percent: null, loaded: event.loaded, total: event.total });
         return;
       }
-      onProgress: {
-        const percent = Math.round((event.loaded / event.total) * 100);
-        onProgress?.({ percent, loaded: event.loaded, total: event.total });
-      }
+      const percent = Math.round((event.loaded / event.total) * 100);
+      onProgress?.({ percent, loaded: event.loaded, total: event.total });
     });
 
     request.addEventListener('load', () => {
@@ -294,9 +298,14 @@ export async function mediaSlots(): Promise<MediaSlot[]> {
  *
  * The window and the poster position travel as ordinary multipart fields, so
  * the same request that carries the video can carry how it should be cropped —
- * there is no second round trip and nothing to re-send.
+ * there is no second round trip and nothing to re-send. An iPhone clip is
+ * large, so progress is reported the same way `uploadFile` reports it.
  */
-export async function uploadFramed(file: File, options: UploadOptions = {}): Promise<UploadResult> {
+export async function uploadFramed(
+  file: File,
+  options: UploadOptions = {},
+  onProgress?: (progress: UploadProgress) => void
+): Promise<UploadResult> {
   const body = new FormData();
   body.append('file', file);
   if (options.purpose) body.append('purpose', options.purpose);
@@ -304,8 +313,42 @@ export async function uploadFramed(file: File, options: UploadOptions = {}): Pro
   if (options.ratio) body.append('ratio', String(options.ratio));
   if (options.posterAt !== undefined) body.append('posterAt', String(options.posterAt));
 
-  const res = await fetch('/api/upload', { method: 'POST', body, credentials: 'same-origin' });
-  return parseUploadResponse(await res.text(), res.status);
+  if (!onProgress) {
+    const res = await fetch('/api/upload', { method: 'POST', body, credentials: 'same-origin' });
+    return parseUploadResponse(await res.text(), res.status);
+  }
+
+  return new Promise<UploadResult>((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open('POST', '/api/upload');
+    request.withCredentials = true;
+
+    request.upload.addEventListener('progress', event => {
+      if (!event.lengthComputable) {
+        onProgress({ percent: null, loaded: event.loaded, total: event.total });
+        return;
+      }
+      onProgress({
+        percent: Math.round((event.loaded / event.total) * 100),
+        loaded: event.loaded,
+        total: event.total
+      });
+    });
+
+    request.addEventListener('load', () => {
+      try {
+        resolve(parseUploadResponse(request.responseText, request.status));
+      } catch (error) {
+        reject(error);
+      }
+    });
+    request.addEventListener('error', () =>
+      reject(new ApiError('The upload could not be sent. Check that the API is running.', 0))
+    );
+    request.addEventListener('abort', () => reject(new ApiError('The upload was cancelled.', 0)));
+
+    request.send(body);
+  });
 }
 
 /**

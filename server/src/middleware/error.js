@@ -29,11 +29,18 @@ export const errorHandler = (err, req, res, _next) => {
 
   if (err instanceof multer.MulterError) {
     status = 400;
+    const imageLimit = Math.round(env.maxUploadBytes / (1024 * 1024));
+    const videoLimit = Math.round(env.maxVideoBytes / (1024 * 1024));
     message =
       err.code === 'LIMIT_FILE_SIZE'
-        ? `That image is too large. The limit is ${Math.round(env.maxUploadBytes / (1024 * 1024))} MB.`
-        : err.field || 'Upload failed';
+        ? `That file is too large. Images are limited to ${imageLimit} MB and video to ${videoLimit} MB.`
+        : err.userMessage || err.field || 'Upload failed';
     details = { code: err.code };
+  } else if (err.type === 'entity.too.large') {
+    /* body-parser refuses an oversized JSON or form post before any route
+       sees it. The status is the useful part; the message stays human. */
+    status = 413;
+    message = 'That request is too large.';
   } else if (err instanceof mongoose.Error.ValidationError) {
     status = 422;
     message = 'Some details need fixing';

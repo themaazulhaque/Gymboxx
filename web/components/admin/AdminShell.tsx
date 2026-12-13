@@ -6,6 +6,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { ApiError, session } from '@/lib/adminApi';
 import type { AdminUser } from '@/lib/types';
 import { Spinner } from './kit';
+import EnquiryAlerts from './EnquiryAlerts';
 
 /* Navigation — mirrors the sections an administrator actually maintains. */
 const NAV = [
@@ -15,6 +16,7 @@ const NAV = [
   { href: '/admin/trainers', label: 'Trainers', hint: 'Coaching profiles' },
   { href: '/admin/gallery', label: 'Gallery', hint: 'The room, frame by frame' },
   { href: '/admin/equipment', label: 'Equipment', hint: 'The kit on the floor' },
+  { href: '/admin/achievements', label: 'Achievements', hint: 'Proof points on the About page' },
   { href: '/admin/social', label: 'Social & testimonials', hint: 'Reels, films, member slots' },
   { href: '/admin/membership', label: 'Membership', hint: 'Membership passes + cards' },
   { href: '/admin/offers', label: 'Ticker', hint: 'Announcement strip' },
@@ -127,6 +129,9 @@ export default function AdminShell({ children }: { children: ReactNode }) {
             <strong>{user.name}</strong>
             <em>{roleLabel}</em>
           </span>
+          {/* Real-time enquiry channel. It only connects once the session is
+              verified, so an unauthenticated visitor never reaches it. */}
+          {state === 'ready' ? <EnquiryAlerts /> : null}
           <Link className="admin__view" href="/" target="_blank" rel="noopener">
             View site
           </Link>

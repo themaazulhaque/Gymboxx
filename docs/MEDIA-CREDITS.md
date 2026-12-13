@@ -41,7 +41,7 @@ stand-ins for the gym's own photography and are labelled as such in the UI.
 | `video/preview-vertical.mp4` | video 11023725 |
 | `video/preview-wide.mp4` | video 33515007 |
 
-`hero-poster.jpg`, `intro-frame.jpg` and `training-still.jpg` are stills derived
+`hero-poster.jpg`, `intro-frame.jpg` and `training-still.png` are stills derived
 from the original hero film. Every gallery image, social cover and reviewer
 avatar above is stock photography standing in for the gym's own media — swap
 them before launch.

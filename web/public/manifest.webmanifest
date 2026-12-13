@@ -1,0 +1,63 @@
+{
+  "name": "GYMBOXX Reloaded — Premium Gym in Okhla",
+  "short_name": "GYMBOXX",
+  "description": "GYMBOXX Reloaded is a premium training floor in Okhla, New Delhi. Strength, free weights, functional training, cardio and personal training — built around the work nobody sees.",
+  "id": "/?source=pwa",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "fullscreen"],
+  "orientation": "portrait",
+  "theme_color": "#07141d",
+  "background_color": "#07141d",
+  "lang": "en-IN",
+  "dir": "ltr",
+  "categories": ["fitness", "health", "sports", "lifestyle"],
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "/assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icons/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/assets/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/assets/img/gymboxx-emblem.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Memberships",
+      "short_name": "Passes",
+      "description": "See the membership passes and ask for a quote",
+      "url": "/memberships?source=pwa-shortcut"
+    },
+    {
+      "name": "The room",
+      "short_name": "Gallery",
+      "description": "Look through the gym, frame by frame",
+      "url": "/#gallery?source=pwa-shortcut"
+    }
+  ]
+}

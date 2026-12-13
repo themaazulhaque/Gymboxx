@@ -15,6 +15,7 @@
     "migrate:gallery-order": "node src/scripts/renumber-gallery-positions.js",
     "test:media": "node scripts/test-media.mjs",
     "test:schema": "node scripts/test-social-schema.mjs",
+    "test:push": "node --test scripts/test-push-endpoint.mjs",
     "test:upload": "node scripts/test-upload.mjs"
   },
   "dependencies": {
@@ -29,6 +30,8 @@
     "mongoose": "^9.13.3",
     "multer": "^2.5.0",
     "sharp": "^0.33.5",
+    "socket.io": "^4.8.1",
+    "web-push": "^3.6.7",
     "zod": "^4.6.7"
   },
   "engines": {

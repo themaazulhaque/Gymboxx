@@ -4,9 +4,30 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import type { GalleryItem } from '@/lib/types';
 import SmartImage from './SmartImage';
 
-/** The layout slots the original CSS grid expects. */
-const SLOTS = ['a', 'b', 'c', 'd', 'e', 'f', 'g'] as const;
+/** The shape a frame is shown at, when nothing better is known.
+ *  The order matches the website's fixed mosaic sequence: landscape, portrait,
+ *  cinema, band. */
+const FALLBACK_RATIOS = [3 / 2, 2 / 3, 16 / 10, 3 / 1];
 
+/** Every frame carries the shape the API resolved for it. */
+const ratioOf = (item: GalleryItem, index: number) =>
+  item.ratio && Number.isFinite(item.ratio) && item.ratio > 0
+    ? item.ratio
+    : FALLBACK_RATIOS[index % FALLBACK_RATIOS.length];
+
+/**
+ * The room mosaic.
+ *
+ * The gallery is a masonry: frames keep the shape the website assigned them,
+ * flow down their columns, and leave nothing but the narrow gutter between
+ * them. Because every frame is displayed at the exact ratio it was cropped to,
+ * the composition the administrator framed is the composition the visitor sees —
+ * nothing is cropped a second time by the layout.
+ *
+ * The lime statement tile is additional to the frames, never a replacement for
+ * one: it flows in the masonry like any other block and every gallery item in
+ * the database still gets its own tile on the page.
+ */
 export default function Gallery({
   items,
   tileNumber,
@@ -52,15 +73,13 @@ export default function Gallery({
     <>
       <div className="gallery__grid">
         {items.map((item, index) => {
-          const isLast = index === items.length - 1;
-          const slot = isLast ? 'strip' : SLOTS[index % SLOTS.length];
           const number = String(index + 1).padStart(2, '0');
+          const ratio = ratioOf(item, index);
 
-          /* The statement tile sits between the third and the fourth frame.
-             It is additional to the frame, never a replacement for it — every
-             gallery item in the database gets its own tile on the grid. */
+          /* The statement tile sits after every fourth frame, so the rhythm is
+             steady however many frames there are. */
           const tile =
-            index === 3 ? (
+            (index + 1) % 4 === 0 ? (
               <div className="gallery-tile" key={`tile-${item._id}`} data-reveal>
                 <span className="gallery-tile__num">{featureNumber}</span>
                 <p>
@@ -72,36 +91,15 @@ export default function Gallery({
               </div>
             ) : null;
 
-          if (slot === 'strip') {
-            return (
-              <Fragment key={item._id}>
-                {tile}
-                <button
-                  className="gallery-strip"
-                  type="button"
-                  onClick={() => setOpenIndex(index)}
-                  aria-label={`Open gallery frame ${number}: ${item.caption || item.alt}`}
-                >
-                  <span className="media" data-parallax>
-                    <SmartImage src={item.image} alt={item.alt} width={1400} height={933} />
-                  </span>
-                  <span className="gallery-strip__label">
-                    <span>{number}</span>
-                    {item.caption?.split('—')[1]?.trim() || 'Frame'}
-                  </span>
-                </button>
-              </Fragment>
-            );
-          }
-
           return (
             <Fragment key={item._id}>
               {tile}
               <button
-                className={`gallery-item gallery-item--${slot}`}
+                className="gallery-item"
                 type="button"
                 onClick={() => setOpenIndex(index)}
                 aria-label={`Open gallery frame ${number}: ${item.caption || item.alt}`}
+                style={{ aspectRatio: String(ratio) }}
               >
                 <span className="media" data-parallax>
                   <SmartImage src={item.image} alt={item.alt} width={1400} height={933} />

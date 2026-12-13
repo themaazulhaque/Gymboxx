@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ApiError, membership } from '@/lib/adminApi';
-import type { MembershipTier } from '@/lib/types';
+import type { MembershipSettings, MembershipTier } from '@/lib/types';
 import { Button, Card, ConfirmButton, EmptyState, Field, Notice, Spinner, TextArea, TextInput } from '@/components/admin/kit';
 
 type TierDraft = MembershipTier & { _key: string };
@@ -21,6 +21,8 @@ const emptyTier = (): TierDraft => ({
   benefits: [''],
   note: ''
 });
+
+const EMPTY_SETTINGS: MembershipSettings = { whatsapp: '', phone: '', whatsappMessage: '' };
 
 const toDraft = (tier: MembershipTier): TierDraft => ({
   _key: newKey(),
@@ -42,6 +44,7 @@ const cleanTiers = (tiers: TierDraft[]): MembershipTier[] =>
 
 export default function AdminMembershipPage() {
   const [tiers, setTiers] = useState<TierDraft[]>([]);
+  const [settings, setSettings] = useState<MembershipSettings>(EMPTY_SETTINGS);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -55,6 +58,11 @@ export default function AdminMembershipPage() {
     try {
       const res = await membership.list();
       setTiers((res.items || []).map(toDraft));
+      setSettings({
+        whatsapp: res.settings?.whatsapp ?? '',
+        phone: res.settings?.phone ?? '',
+        whatsappMessage: res.settings?.whatsappMessage ?? ''
+      });
       setState('ready');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'The membership cards could not be loaded.');
@@ -136,10 +144,19 @@ export default function AdminMembershipPage() {
     if (saving) return;
 
     const payload = cleanTiers(tiers);
+    const cleanSettings: MembershipSettings = {
+      whatsapp: settings.whatsapp.trim(),
+      phone: settings.phone.trim(),
+      whatsappMessage: settings.whatsappMessage.trim()
+    };
     const nextErrors: Record<string, string> = {};
     payload.forEach((tier, index) => {
       if (!tier.name) nextErrors[`body.tiers.${index}.name`] = 'Name is required.';
     });
+    const digits = cleanSettings.whatsapp.replace(/\D/g, '');
+    if (digits && (digits.length < 8 || digits.length > 15)) {
+      nextErrors['body.settings.whatsapp'] = 'Include the country code — 8 to 15 digits.';
+    }
     setFieldErrors(nextErrors);
     if (Object.keys(nextErrors).length) {
       setError('Some membership details need fixing.');
@@ -150,9 +167,14 @@ export default function AdminMembershipPage() {
     setError('');
     setNotice('');
     try {
-      const res = await membership.save(payload);
+      const res = await membership.save(payload, cleanSettings);
       setTiers((res.items || payload).map(toDraft));
-      setNotice('Membership cards saved. The public site picks them up on the next request.');
+      setSettings({
+        whatsapp: res.settings?.whatsapp ?? cleanSettings.whatsapp,
+        phone: res.settings?.phone ?? cleanSettings.phone,
+        whatsappMessage: res.settings?.whatsappMessage ?? cleanSettings.whatsappMessage
+      });
+      setNotice('Membership cards and contact settings saved. The public site picks them up on the next request.');
       setFieldErrors({});
     } catch (err) {
       if (err instanceof ApiError) {
@@ -172,8 +194,9 @@ export default function AdminMembershipPage() {
         <p className="page-head__eyebrow">Membership</p>
         <h1 className="page-head__title">Membership cards</h1>
         <p className="page-head__lede">
-          Edit the pass cards shown in the membership quote window. Order here is order on the site. Leave blank fields
-          blank rather than inventing pricing or terms; no individual card needs separate content beyond its name.
+          Edit the pass cards shown in the membership quote window and on the public memberships page. Order here is order
+          on the site. Leave blank fields blank rather than inventing pricing or terms; the WhatsApp button only appears
+          once a number is configured.
         </p>
       </header>
 
@@ -191,6 +214,60 @@ export default function AdminMembershipPage() {
 
       {state === 'ready' ? (
         <form className="form-a" onSubmit={save} noValidate>
+          <Card>
+            <header className="panel__head">
+              <h2>Contact &amp; WhatsApp</h2>
+              <p>
+                The public membership page uses these details. Leave the number blank to hide the WhatsApp button; include
+                the country code so the link can open a chat.
+              </p>
+            </header>
+
+            <div className="form-a__grid">
+              <Field
+                label="WhatsApp number"
+                htmlFor="membership-whatsapp"
+                hint="Country code first — spaces, dashes and a leading + are fine."
+                error={fieldErrors['body.settings.whatsapp']}
+              >
+                <TextInput
+                  id="membership-whatsapp"
+                  value={settings.whatsapp}
+                  placeholder="+91 98…"
+                  invalid={Boolean(fieldErrors['body.settings.whatsapp'])}
+                  onChange={value => {
+                    setSettings(current => ({ ...current, whatsapp: value }));
+                    clearError('body.settings.whatsapp');
+                  }}
+                />
+              </Field>
+
+              <Field label="Phone number" htmlFor="membership-phone" hint="Optional. Shown as a call link when present.">
+                <TextInput
+                  id="membership-phone"
+                  value={settings.phone}
+                  placeholder="+91 11 …"
+                  onChange={value => setSettings(current => ({ ...current, phone: value }))}
+                />
+              </Field>
+
+              <Field
+                label="Prefilled WhatsApp message"
+                htmlFor="membership-whatsapp-message"
+                hint="Opens in the chat box. The pass name is appended when a visitor picks one."
+                wide
+              >
+                <TextArea
+                  id="membership-whatsapp-message"
+                  rows={3}
+                  value={settings.whatsappMessage}
+                  placeholder="Hi GYMBOXX Reloaded, I’d like details about membership."
+                  onChange={value => setSettings(current => ({ ...current, whatsappMessage: value }))}
+                />
+              </Field>
+            </div>
+          </Card>
+
           <Card>
             <header className="panel__head">
               <h2>Membership passes</h2>

@@ -1,13 +1,19 @@
 import { Router } from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
-import rateLimit from 'express-rate-limit';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { uploadAny, uploadRootDir } from '../middleware/upload.js';
+import { uploadLimiter, recropLimiter } from '../middleware/rateLimit.js';
 import { HttpError } from '../middleware/error.js';
 import env from '../config/env.js';
 import { logActivity, actorOf } from '../lib/activity.js';
 import { MEDIA_SLOTS, DEFAULT_SLOT, slotById, normalizeCrop } from '../lib/slots.js';
+import {
+  publishMedia,
+  downloadRemoteMedia,
+  isCloudinaryUrl,
+  isRemoteUrl
+} from '../lib/storage.js';
 import {
   IMAGE_MIME,
   VIDEO_MIME,
@@ -77,13 +83,7 @@ router.get('/slots', requireRole('owner', 'admin', 'editor'), (_req, res) => {
 router.post(
   '/',
   requireRole('owner', 'admin', 'editor'),
-  rateLimit({
-    windowMs: 10 * 60 * 1000,
-    limit: 60,
-    standardHeaders: 'draft-7',
-    legacyHeaders: false,
-    message: { ok: false, error: 'Too many uploads in a short time. Try again in a moment.' }
-  }),
+  uploadLimiter,
   uploadAny.single('file'),
   async (req, res, next) => {
     const uploaded = req.file ? path.join(req.file.destination, req.file.filename) : null;
@@ -118,6 +118,11 @@ router.post(
         throw new HttpError(415, `Unsupported file type: ${detected}`);
       }
 
+      /* Hand the finished record to the storage adapter. Cloudinary replaces
+         the local paths with secure URLs and removes the working files; the
+         mock adapter leaves the local paths exactly as they were. */
+      media = await publishMedia(media);
+
       await logActivity({
         type: 'content.updated',
         message: `${media.kind === 'video' ? 'Video' : 'Image'} uploaded: ${req.file.originalname}${
@@ -128,7 +133,7 @@ router.post(
         targetId: media.path
       });
 
-      return res.status(201).json({ ok: true, ...media });
+      return res.status(201).json({ ok: true, ...publicMedia(media) });
     } catch (error) {
       /* Nothing is left behind when an upload is refused. */
       removeQuietly(uploaded);
@@ -147,23 +152,33 @@ router.post(
 router.post(
   '/crop',
   requireRole('owner', 'admin', 'editor'),
-  rateLimit({ windowMs: 10 * 60 * 1000, limit: 120, standardHeaders: 'draft-7', legacyHeaders: false }),
+  recropLimiter,
   async (req, res, next) => {
     const created = [];
 
     try {
       const source = String(req.body?.path || '');
-      if (!/^\/(uploads|assets)\//.test(source)) {
+      const isBundledOrLocal = /^\/(uploads|assets)\//.test(source);
+      /* In production the stored path is a Cloudinary URL, so a re-crop has to
+         accept that too. Only Cloudinary delivery URLs are downloaded. */
+      if (!isBundledOrLocal && !isCloudinaryUrl(source)) {
         throw new HttpError(400, 'Choose an uploaded or bundled file to crop');
       }
       if (/[/\\]\.\./.test(source)) throw new HttpError(400, 'That path is not allowed');
 
       /* Bundled assets are read from `web/public` and written to the upload
          directory — the original is never modified, so re-framing a shipped
-         photograph produces a derivative and the panel can point at that. */
-      const sourcePath = source.startsWith('/uploads/')
-        ? resolveUploadPath(uploadRootDir, source)
-        : path.resolve(REPO_ROOT, 'web/public', source.replace(/^\//, ''));
+         photograph produces a derivative and the panel can point at that.
+         Cloudinary sources are downloaded to a temporary file first. */
+      let sourcePath;
+      if (isCloudinaryUrl(source)) {
+        sourcePath = await downloadRemoteMedia(source);
+        created.push(sourcePath);
+      } else if (source.startsWith('/uploads/')) {
+        sourcePath = resolveUploadPath(uploadRootDir, source);
+      } else {
+        sourcePath = path.resolve(REPO_ROOT, 'web/public', source.replace(/^\//, ''));
+      }
 
       if (!fs.existsSync(sourcePath)) throw new HttpError(404, 'That file is no longer on the server');
 
@@ -173,11 +188,16 @@ router.post(
       const framing = parseFraming(req.body);
       const slot = slotById(framing.purpose);
       const isVideo = VIDEO_MIME.has(detected);
-      const sourceName = path.basename(source);
+      const sourceName = path.basename(isCloudinaryUrl(source) ? new URL(source).pathname : source);
 
-      const media = isVideo
+      let media = isVideo
         ? await recropVideo(sourcePath, sourceName, detected, created, framing, slot, source)
         : await recropImage(sourcePath, sourceName, detected, created, framing, slot, source);
+
+      /* Upload the derivative through the active adapter, exactly like a fresh
+         upload. In production this is what keeps the new crop off the
+         ephemeral disk. */
+      media = await publishMedia(media);
 
       await logActivity({
         type: 'content.updated',
@@ -187,7 +207,7 @@ router.post(
         targetId: media.path
       });
 
-      return res.status(201).json({ ok: true, ...media });
+      return res.status(201).json({ ok: true, ...publicMedia(media) });
     } catch (error) {
       for (const file of created) removeQuietly(file);
       next(error);
@@ -402,7 +422,7 @@ async function recropImage(sourcePath, sourceName, mime, created, framing, slot,
     playable: true,
     converted: false,
     original: originalPath,
-    originalUrl: `${env.publicUrl}${originalPath}`,
+    originalUrl: servedUrl(originalPath),
     originalWidth: frame?.width ?? null,
     originalHeight: frame?.height ?? null,
     poster: '',
@@ -560,7 +580,7 @@ async function recropVideo(sourcePath, sourceName, mime, created, framing, slot,
     playable: true,
     converted: true,
     original: servedPath || `/uploads/${sourceName}`,
-    originalUrl: `${env.publicUrl}/uploads/${sourceName}`,
+    originalUrl: servedUrl(servedPath || `/uploads/${sourceName}`),
     originalWidth: probe.width,
     originalHeight: probe.height,
     warning: '',
@@ -607,8 +627,18 @@ async function withPoster(sourcePath, framing, slot, crop, created, stored) {
 }
 
 /* -------------------------------------------------------------------------- */
+/** Removes the internal working path from a record before it leaves the API. */
+function publicMedia(media) {
+  if (!media) return media;
+  const { sourcePath: _workingPath, ...record } = media;
+  return record;
+}
+
 /*  Small utilities                                                            */
 /* -------------------------------------------------------------------------- */
+
+/** An absolute URL for a stored path, leaving an already-remote URL alone. */
+const servedUrl = value => (isRemoteUrl(value) ? value : `${env.publicUrl}${value}`);
 
 /** `portrait`, `landscape`, `square`, `wide` or `panoramic` — what the CSS expects. */
 function shapeOf(width, height) {

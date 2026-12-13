@@ -4,6 +4,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import assert from 'node:assert/strict';
 import {
   detectMime,
   imageNeedsConversion,
@@ -19,25 +21,41 @@ import {
 import sharp from 'sharp';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gymboxx-media-'));
+process.once('exit', () => {
+  if (fs.existsSync(tmp)) fs.rmSync(tmp, { recursive: true, force: true });
+});
+
+const scriptsDir = path.dirname(fileURLToPath(import.meta.url));
+const projectRoot = path.resolve(scriptsDir, '..', '..');
+const assetsDir = path.join(projectRoot, 'web', 'public', 'assets');
+const siteVideo = path.join(assetsDir, 'video', 'preview-vertical.mp4');
+const siteJpg = path.join(assetsDir, 'img', 'gallery-01.jpg');
+const sitePoster = path.join(assetsDir, 'img', 'hero-poster.jpg');
+
+for (const fixture of [siteVideo, siteJpg, sitePoster]) {
+  assert.ok(fs.existsSync(fixture), `Required media fixture is missing: ${path.relative(projectRoot, fixture)}`);
+}
+
 const results = [];
 const record = (name, value) => {
   results.push(`${name}: ${value}`);
 };
 
 /* ---------------------------------------------------- real site video files */
-const siteVideo = 'C:/Users/maazu/OneDrive/Desktop/gymbox/web/public/assets/video/preview-vertical.mp4';
 const header = readHeader(siteVideo);
-record('site mp4 detected', detectMime(header, 'video/mp4'));
-record('site mp4 needs transcode', videoNeedsTranscode(detectMime(header, 'video/mp4')));
-record('site mp4 probe', JSON.stringify(await probeVideo(siteVideo)));
+const videoMime = detectMime(header, 'video/mp4');
+assert.equal(videoMime, 'video/mp4');
+assert.equal(videoNeedsTranscode(videoMime), false);
+assert.equal(imageNeedsConversion('image/heic'), true);
+assert.equal(imageNeedsConversion('image/jpeg'), false);
+const videoProbe = await probeVideo(siteVideo);
+assert.ok(videoProbe.duration > 0, 'Site video should have a readable duration.');
+record('site mp4 detected and playable', `${videoMime}; ${JSON.stringify(videoProbe)}`);
 
 /* -------------------------------------------------------- real image files */
-for (const [name, file] of [
-  ['site jpg', 'C:/Users/maazu/OneDrive/Desktop/gymbox/web/public/assets/img/gallery-01.jpg'],
-  ['site avif-ish jpg', 'C:/Users/maazu/OneDrive/Desktop/gymbox/web/public/assets/img/hero-poster.jpg']
-]) {
-  record(`${name} detected`, detectMime(readHeader(file), 'image/jpeg'));
-}
+assert.equal(detectMime(readHeader(siteJpg), 'image/jpeg'), 'image/jpeg');
+assert.ok(detectMime(readHeader(sitePoster), 'image/jpeg'), 'Poster fixture should be a recognized image.');
+record('site JPEG and poster fixtures detected', 'PASS');
 
 /* ------------------------------------------------------- a real HEIC write */
 /* iPhone HEIC files are HEVC-compressed; sharp cannot produce one, so the
@@ -47,21 +65,25 @@ const jpegBuffer = await sharp({
 }).jpeg().toBuffer();
 
 const fakeHeicPath = path.join(tmp, 'IMG_0001.heic');
-const tiffPath = path.join(tmp, 'IMG_0001.tiff');
 fs.writeFileSync(jpegPath(tmp, 'from-iphone.jpg'), jpegBuffer);
 
 /* A JPEG-fed HEIC stand-in proves convertHeicToJpeg end to end. */
 fs.writeFileSync(fakeHeicPath, jpegBuffer);
 const converted = await convertHeicToJpeg(fakeHeicPath, path.join(tmp, 'converted.jpg'));
+assert.equal(converted.ok, true, converted.reason);
 record('heic→jpeg conversion', JSON.stringify({ ok: converted.ok, width: converted.width }));
 record('original heic preserved', fs.existsSync(fakeHeicPath));
+assert.equal(fs.existsSync(fakeHeicPath), true);
 
 /* -------------------------------------------------- transcoding the mp4 */
 const mp4Out = path.join(tmp, safeName('video/mp4'));
 const transcoded = await transcodeToMp4(siteVideo, mp4Out);
+assert.equal(transcoded.ok, true, transcoded.reason);
 record('mp4 → mp4 transcode', JSON.stringify({ ok: transcoded.ok, size: transcoded.size }));
 if (transcoded.ok) {
-  record('transcoded detected', detectMime(readHeader(mp4Out), 'video/mp4'));
+  assert.equal(detectMime(readHeader(mp4Out), 'video/mp4'), 'video/mp4');
+  assert.ok((await probeVideo(mp4Out)).duration > 0, 'Transcoded MP4 should be readable.');
+  record('transcoded detected', 'video/mp4');
   record('transcoded size', `${Math.round(fs.statSync(mp4Out).size / 1024)} KB`);
 }
 
@@ -77,28 +99,38 @@ const movResult = await (async () => {
     child.on('close', code => resolve({ ok: code === 0, exists: fs.existsSync(movOut) }));
   });
 })();
+assert.equal(movResult.ok, true, 'ffmpeg should create the MOV fixture.');
 record('created a real MOV', JSON.stringify(movResult));
 
 if (movResult.ok && fs.existsSync(movOut)) {
   const movHeader = readHeader(movOut);
   const movMime = detectMime(movHeader, 'video/quicktime');
+  assert.equal(movMime, 'video/quicktime');
+  assert.equal(videoNeedsTranscode(movMime), true);
   record('MOV detected', movMime);
   record('MOV needs transcode', videoNeedsTranscode(movMime));
 
   const movToMp4 = path.join(tmp, safeName('video/mp4'));
   const out = await transcodeToMp4(movOut, movToMp4);
+  assert.equal(out.ok, true, out.reason);
   record('MOV → MP4 transcode', JSON.stringify({ ok: out.ok, size: out.size }));
   if (out.ok) {
-    record('MOV→MP4 detected', detectMime(readHeader(movToMp4), 'video/mp4'));
-    record('MOV→MP4 codec check', (await probeVideo(movToMp4)).duration !== null ? 'readable' : 'not readable');
+    assert.equal(detectMime(readHeader(movToMp4), 'video/mp4'), 'video/mp4');
+    const convertedProbe = await probeVideo(movToMp4);
+    assert.ok(convertedProbe.duration > 0, 'MOV conversion output should be readable.');
+    record('MOV→MP4 detected', 'video/mp4');
+    record('MOV→MP4 codec check', 'readable');
   }
 }
 
 /* -------------------------------------------------------------- image size */
-record('readImageSize', JSON.stringify(await readImageSize(siteVideo.replace(/mp4$/, 'jpg'))).slice(0, 60));
+const imageSize = await readImageSize(siteJpg);
+assert.ok(imageSize?.width && imageSize.height, 'JPEG fixture should have readable dimensions.');
+record('readImageSize', JSON.stringify(imageSize));
 
 /* ------------------------------------------------------------ ffmpeg check */
-record('ffmpeg available', await hasFfmpeg());
+assert.equal(await hasFfmpeg(), true);
+record('ffmpeg available', 'true');
 
 /* ------------------------------------------------------------------ output */
 function jpegPath(dir, name) {
@@ -106,5 +138,4 @@ function jpegPath(dir, name) {
 }
 
 console.log(results.join('\n'));
-fs.rmSync(tmp, { recursive: true, force: true });
 console.log('\nmedia library check complete');

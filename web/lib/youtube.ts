@@ -82,3 +82,21 @@ export function youtubeThumbnail(url: string | null | undefined): string {
   if (!id) return '';
   return `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
 }
+
+/**
+ * The cover sizes YouTube generates for a video, best first.
+ *
+ * `maxresdefault` is the sharpest, but it only exists for uploads made in HD;
+ * for everything else YouTube answers with a 120×90 grey placeholder instead
+ * of a 404, so callers should also check `naturalWidth` while stepping down.
+ * `hqdefault` always exists.
+ */
+export function youtubeThumbnails(url: string | null | undefined): string[] {
+  const id = youtubeVideoId(url);
+  if (!id) return [];
+  return [
+    `https://i.ytimg.com/vi/${id}/maxresdefault.jpg`,
+    `https://i.ytimg.com/vi/${id}/sddefault.jpg`,
+    `https://i.ytimg.com/vi/${id}/hqdefault.jpg`
+  ];
+}

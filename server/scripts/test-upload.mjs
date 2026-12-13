@@ -1,172 +1,340 @@
-/* ==========================================================================
-   Upload workflow test — exercises the real `/api/upload` endpoint with the
-   three media sources the social manager supports, plus the invalid cases.
+/* --------------------------------------------------------------------------
+   Upload workflow integration test.
 
-   Uses only files that already exist in the repo (a JPG, a PNG, the site's own
-   MP4 preview) and files synthesised on the spot (a MOV, a fake HEIC, a wrong
-   extension). Every request carries the admin session cookie.
-   ========================================================================== */
+   This test is intentionally opt-in. It requires a loopback development API,
+   an `example.invalid` test account, and a unique UPLOAD_TEST_ID. Start that
+   API with:
 
+     UPLOAD_TEST_ID=<32 hex chars>
+     UPLOAD_DIR=tmp/upload-test-<same id>/uploads
+     MONGODB_URI=mongodb://127.0.0.1:27017/gymboxx_upload_test_<same id>
+     JWT_SECRET=upload-test-<same id>
+
+   Set the same values for this script, plus UPLOAD_TEST_ALLOW_RUN=1,
+   UPLOAD_TEST_API_ORIGIN, UPLOAD_TEST_EMAIL and UPLOAD_TEST_PASSWORD.
+   Uploaded files are confined to that ignored project-local test directory.
+   The test removes only its own inputs and uploaded files there.
+   -------------------------------------------------------------------------- */
+
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 
-const BASE = 'http://127.0.0.1:4000';
-const EMAIL = 'admin@gymboxx.example';
-const PASSWORD = 'ChangeThis!2026';
+const require = createRequire(import.meta.url);
+const ffmpegPath = require('ffmpeg-static');
+const scriptDir = path.dirname(fileURLToPath(import.meta.url));
+const serverRoot = path.resolve(scriptDir, '..');
+const projectRoot = path.resolve(serverRoot, '..');
+const projectTempRoot = path.join(serverRoot, 'tmp');
+const siteVideo = path.join(projectRoot, 'web', 'public', 'assets', 'video', 'preview-vertical.mp4');
 
-let cookie = '';
-const results = [];
+const record = (results, name, value) => results.push(`${name}: ${value}`);
 
-const record = (name, value) => {
-  results.push(`${name}: ${value}`);
+const isSamePath = (left, right) =>
+  path.resolve(left).toLowerCase() === path.resolve(right).toLowerCase();
+
+const isStrictlyInside = (parent, child) => {
+  const relative = path.relative(path.resolve(parent), path.resolve(child));
+  return Boolean(relative) && relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
 };
 
-/* ------------------------------------------------------------------ session */
-
-const login = await fetch(`${BASE}/api/auth/login`, {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ email: EMAIL, password: PASSWORD })
-});
-cookie = login.headers.get('set-cookie').split(';')[0];
-record('login', login.status);
-
-/* -------------------------------------------------------------------- files */
-
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gymboxx-upload-'));
-
-const still = path.join(tmp, 'IMG_0001.JPG');
-fs.writeFileSync(
-  still,
-  await sharp({ create: { width: 640, height: 960, channels: 3, background: '#2f77b2' } }).jpeg().toBuffer()
-);
-
-const png = path.join(tmp, 'photo.png');
-fs.writeFileSync(
-  png,
-  await sharp({ create: { width: 800, height: 600, channels: 3, background: '#c9f24f' } }).png().toBuffer()
-);
-
-/* A real MOV: copy the site's MP4 and mux it into a QuickTime container, which
-   is exactly what an iPhone produces. */
-const movSource = path.join(tmp, 'IMG_0002.MOV');
-const { spawn } = await import('node:child_process');
-await new Promise((resolve, reject) => {
-  const ff = spawn(
-    'C:/Users/maazu/OneDrive/Desktop/gymbox/server/node_modules/ffmpeg-static/ffmpeg.exe',
-    [
-      '-y', '-i',
-      'C:/Users/maazu/OneDrive/Desktop/gymbox/web/public/assets/video/preview-vertical.mp4',
-      '-c', 'copy', '-f', 'mov', movSource
-    ],
-    { windowsHide: true }
-  );
-  ff.on('close', code => (code === 0 ? resolve() : reject(new Error('mov creation failed'))));
-});
-record('produced a real iPhone-style MOV', fs.statSync(movSource).size);
-
-const mp4 = path.join(tmp, 'IMG_0003.MP4');
-fs.copyFileSync('C:/Users/maazu/OneDrive/Desktop/gymbox/web/public/assets/video/preview-vertical.mp4', mp4);
-
-/* A HEIC stand-in: sharp cannot *write* HEVC, so a real HEIC is not available
-   here. The conversion path is proven separately in test-media.mjs; here the
-   file is a JPEG stored with a .HEIC name to prove the extension is ignored. */
-const heic = path.join(tmp, 'IMG_0004.HEIC');
-fs.writeFileSync(heic, fs.readFileSync(still));
-
-/* A file that lies about its type. */
-const liar = path.join(tmp, 'not-a-video.mp4');
-fs.writeFileSync(liar, Buffer.from('this is plain text, not a video at all'));
-
-/* An unsupported type. */
-const doc = path.join(tmp, 'notes.txt');
-fs.writeFileSync(doc, 'hello');
-
-/* ------------------------------------------------------------------ uploads */
-
-const upload = async (filePath, label) => {
-  const body = new FormData();
-  body.append('file', new Blob([fs.readFileSync(filePath)]), path.basename(filePath));
-
-  const res = await fetch(`${BASE}/api/upload`, { method: 'POST', body, headers: { Cookie: cookie } });
-  const text = await res.text();
-  let data;
-  try {
-    data = JSON.parse(text);
-  } catch {
-    data = { raw: text.slice(0, 120) };
+function assertRealDirectory(directory, label) {
+  const stat = fs.lstatSync(directory);
+  if (!stat.isDirectory() || stat.isSymbolicLink()) {
+    throw new Error(`${label} must be a real directory, not a link.`);
   }
-  record(label, `${res.status} ${JSON.stringify(data)}`);
-  return { status: res.status, data };
-};
-
-const js = await upload(still, '1. JPG image upload');
-const pngUp = await upload(png, '2. PNG image upload');
-const movUp = await upload(movSource, '3. iPhone MOV upload');
-const mp4Up = await upload(mp4, '4. MP4 upload');
-const heicUp = await upload(heic, '5. HEIC-named upload');
-const liarUp = await upload(liar, '6. fake MP4 (must be rejected)');
-const docUp = await upload(doc, '7. unsupported file (must be rejected)');
-
-/* ------------------------------------------------------- reachable + usable */
-
-const check = async (name, ok, detail = '') => {
-  record(name, ok ? `PASS${detail ? ` — ${detail}` : ''}` : `FAIL${detail ? ` — ${detail}` : ''}`);
-};
-
-const probe = async (servedPath, mime) => {
-  if (!servedPath) return { reachable: false, mime: null };
-  const res = await fetch(`${BASE}${servedPath}`);
-  return { reachable: res.status === 200, mime: res.headers.get('content-type'), size: res.headers.get('content-length') };
-};
-
-const jsMedia = await probe(js.data.path);
-check('1. JPG stored and served', js.status === 201 && js.data.ok && jsMedia.reachable, `${js.data.path} ${jsMedia.mime}`);
-check('1. JPG needs no conversion', js.data.converted === false && js.data.playable === true);
-
-const pngMedia = await probe(pngUp.data.path);
-check('2. PNG stored and served', pngUp.status === 201 && pngMedia.reachable, pngUp.data.path);
-
-const movConverted = await probe(movUp.data.path);
-check('3. MOV converted to MP4', movUp.status === 201 && movUp.data.converted === true && movUp.data.playable === true,
-  `${movUp.data.path} (${movUp.data.warning || 'no warning'})`);
-check('3. MOV original kept', Boolean(movUp.data.original), movUp.data.original);
-check('3. converted file is really MP4', movConverted.mime?.includes('video') || String(movConverted.reachable) === 'true',
-  movConverted.mime);
-
-const mp4Media = await probe(mp4Up.data.path);
-check('4. MP4 stored as-is', mp4Up.status === 201 && mp4Up.data.playable === true && mp4Up.data.converted === false,
-  `${mp4Up.data.path} ${mp4Media.mime}`);
-
-/* The HEIC-named file is really a JPEG, so it is correctly identified as one
-   and stored unaltered — the type comes from the bytes, not the name. */
-const heicMedia = await probe(heicUp.data.path);
-check('5. HEIC-named JPEG detected as JPEG', heicUp.status === 201 && heicUp.data.mime === 'image/jpeg',
-  `${heicUp.data.path} detected ${heicUp.data.mime}`);
-check('5. original preserved as a JPEG', heicUp.data.converted === false, heicUp.data.path);
-
-check('6. fake MP4 rejected with 415', liarUp.status === 415, liarUp.data.error);
-check('7. unsupported file rejected', docUp.status >= 400, docUp.data.error || docUp.data.raw);
-
-/* ---------------------------------------------------------------- cleanup */
-
-/* Nothing is published: this test only proves the upload endpoint. Every file
-   it created is removed again so the uploads directory is left as it was. */
-for (const up of [js, pngUp, movUp, mp4Up, heicUp]) {
-  if (!up.data?.path) continue;
-  const onDisk = path.join('C:/Users/maazu/OneDrive/Desktop/gymbox/server/uploads', path.basename(up.data.path));
-  if (fs.existsSync(onDisk)) fs.unlinkSync(onDisk);
-  if (up.data.original) {
-    const alsoOnDisk = path.join('C:/Users/maazu/OneDrive/Desktop/gymbox/server/uploads', path.basename(up.data.original));
-    if (fs.existsSync(alsoOnDisk)) fs.unlinkSync(alsoOnDisk);
+  if (!isSamePath(fs.realpathSync(directory), directory)) {
+    throw new Error(`${label} resolves outside its configured path.`);
   }
 }
-record('cleanup', 'test files removed');
 
-fs.rmSync(tmp, { recursive: true, force: true });
+function getTestConfig() {
+  if (process.env.UPLOAD_TEST_ALLOW_RUN !== '1') {
+    throw new Error('Refusing to run: set UPLOAD_TEST_ALLOW_RUN=1 to opt in.');
+  }
 
-console.log('=== UPLOAD WORKFLOW TEST ===\n');
-console.log(results.join('\n'));
-console.log(`\n${results.filter(r => r.includes('FAIL')).length} FAILURE(S)`);
+  const id = process.env.UPLOAD_TEST_ID || '';
+  if (!/^[a-f\d]{32}$/i.test(id)) {
+    throw new Error('UPLOAD_TEST_ID must be a unique 32-character hexadecimal id.');
+  }
+
+  const apiOrigin = process.env.UPLOAD_TEST_API_ORIGIN || '';
+  let base;
+  try {
+    base = new URL(apiOrigin);
+  } catch {
+    throw new Error('UPLOAD_TEST_API_ORIGIN must be an explicit loopback HTTP origin.');
+  }
+
+  if (
+    base.protocol !== 'http:' ||
+    !['127.0.0.1', '[::1]'].includes(base.hostname) ||
+    base.username ||
+    base.password ||
+    base.pathname !== '/' ||
+    base.search ||
+    base.hash
+  ) {
+    throw new Error('The upload integration test may target only a loopback HTTP origin.');
+  }
+
+  const email = process.env.UPLOAD_TEST_EMAIL || '';
+  if (!/^[^\s@]+@example\.invalid$/i.test(email)) {
+    throw new Error('UPLOAD_TEST_EMAIL must use the reserved example.invalid test domain.');
+  }
+
+  const password = process.env.UPLOAD_TEST_PASSWORD || '';
+  if (password.length < 20) {
+    throw new Error('UPLOAD_TEST_PASSWORD must be an explicit disposable test password of at least 20 characters.');
+  }
+
+  const expectedDatabase = `gymboxx_upload_test_${id}`;
+  let databaseUri;
+  try {
+    databaseUri = new URL(process.env.MONGODB_URI || '');
+  } catch {
+    throw new Error('MONGODB_URI must target the isolated local upload-test database.');
+  }
+  if (
+    databaseUri.protocol !== 'mongodb:' ||
+    !['127.0.0.1', '[::1]'].includes(databaseUri.hostname) ||
+    databaseUri.username ||
+    databaseUri.password ||
+    databaseUri.pathname !== `/${expectedDatabase}` ||
+    databaseUri.search ||
+    databaseUri.hash
+  ) {
+    throw new Error('MONGODB_URI must target the matching isolated loopback upload-test database.');
+  }
+
+  if (process.env.JWT_SECRET !== `upload-test-${id}`) {
+    throw new Error('JWT_SECRET must be the disposable test value matching UPLOAD_TEST_ID.');
+  }
+
+  const expectedUploadDir = path.join('tmp', `upload-test-${id}`, 'uploads');
+  const configuredUploadDir = process.env.UPLOAD_DIR || '';
+  const uploadRoot = path.resolve(serverRoot, configuredUploadDir);
+  const sandboxRoot = path.resolve(serverRoot, 'tmp', `upload-test-${id}`);
+
+  if (
+    !configuredUploadDir ||
+    !isSamePath(uploadRoot, path.resolve(serverRoot, expectedUploadDir)) ||
+    !isStrictlyInside(projectTempRoot, uploadRoot)
+  ) {
+    throw new Error('UPLOAD_DIR must point to this run’s unique server/tmp upload-test sandbox.');
+  }
+
+  return { id, base, email, password, sandboxRoot, uploadRoot };
+}
+
+function removeInputDirectory(directory, sandboxRoot) {
+  if (
+    !isStrictlyInside(sandboxRoot, directory) ||
+    path.dirname(path.resolve(directory)) !== path.resolve(sandboxRoot) ||
+    !path.basename(directory).startsWith('inputs-')
+  ) {
+    throw new Error('Refusing to remove an input directory outside this test sandbox.');
+  }
+
+  assertRealDirectory(directory, 'Input directory');
+  fs.rmSync(directory, { recursive: true, force: false });
+}
+
+function removeUploadedFile(endpointPath, base, uploadRoot) {
+  if (typeof endpointPath !== 'string') return;
+
+  const endpoint = new URL(endpointPath, base);
+  const match = /^\/uploads\/([^/]+)$/.exec(endpoint.pathname);
+  if (
+    endpoint.origin !== base.origin ||
+    endpoint.search ||
+    endpoint.hash ||
+    !match
+  ) {
+    throw new Error('Refusing to clean an upload path outside the test API sandbox.');
+  }
+
+  const filename = decodeURIComponent(match[1]);
+  if (!filename || filename === '.' || filename === '..' || filename !== path.basename(filename)) {
+    throw new Error('Refusing to clean an invalid test upload filename.');
+  }
+
+  const target = path.resolve(uploadRoot, filename);
+  if (path.dirname(target) !== path.resolve(uploadRoot) || !isStrictlyInside(uploadRoot, target)) {
+    throw new Error('Refusing to clean a file outside the test upload directory.');
+  }
+  if (!fs.existsSync(target)) return;
+
+  const stat = fs.lstatSync(target);
+  if (!stat.isFile() || stat.isSymbolicLink() || !isSamePath(fs.realpathSync(target), target)) {
+    throw new Error('Refusing to clean a non-regular test upload.');
+  }
+  fs.unlinkSync(target);
+}
+
+async function main() {
+  const config = getTestConfig();
+  const results = [];
+  const uploadedPaths = [];
+  const uploadRoot = config.uploadRoot;
+
+  const healthResponse = await fetch(new URL('/health', config.base), { redirect: 'error' });
+  assert.equal(healthResponse.status, 200, 'The disposable API health endpoint must respond with 200.');
+  const health = await healthResponse.json();
+  assert.equal(health.env, 'development', 'Refusing to test against a non-development API.');
+  assert.equal(health.media, 'mock', 'Refusing to test against external media storage.');
+  assert.equal(health.db?.status, 'connected', 'The disposable API database must be connected.');
+
+  assertRealDirectory(projectTempRoot, 'Project temp root');
+  assertRealDirectory(config.sandboxRoot, 'Upload test sandbox');
+  assertRealDirectory(uploadRoot, 'Upload test storage');
+  if (fs.readdirSync(uploadRoot).length > 0) {
+    throw new Error('Refusing to run against a non-empty upload test storage directory.');
+  }
+  assert.ok(fs.existsSync(siteVideo), 'The repository video fixture is missing.');
+  assert.ok(typeof ffmpegPath === 'string' && fs.existsSync(ffmpegPath), 'ffmpeg-static is unavailable.');
+
+  const inputDir = fs.mkdtempSync(path.join(config.sandboxRoot, 'inputs-'));
+
+  try {
+    const login = await fetch(new URL('/api/auth/login', config.base), {
+      method: 'POST',
+      redirect: 'error',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: config.email, password: config.password })
+    });
+    const loginData = await login.json();
+    assert.equal(login.status, 200, `Test account login failed with HTTP ${login.status}.`);
+    assert.equal(loginData.ok, true, 'The disposable API rejected the test account.');
+    const setCookie = login.headers.get('set-cookie');
+    assert.ok(setCookie, 'The disposable API did not set an authentication cookie.');
+    const cookie = setCookie.split(';', 1)[0];
+    record(results, 'test account login', 'passed');
+
+    const still = path.join(inputDir, 'IMG_0001.JPG');
+    fs.writeFileSync(
+      still,
+      await sharp({ create: { width: 640, height: 960, channels: 3, background: '#2f77b2' } }).jpeg().toBuffer()
+    );
+
+    const png = path.join(inputDir, 'photo.png');
+    fs.writeFileSync(
+      png,
+      await sharp({ create: { width: 800, height: 600, channels: 3, background: '#c9f24f' } }).png().toBuffer()
+    );
+
+    const movSource = path.join(inputDir, 'IMG_0002.MOV');
+    await new Promise((resolve, reject) => {
+      const ffmpeg = spawn(
+        ffmpegPath,
+        ['-y', '-i', siteVideo, '-c', 'copy', '-f', 'mov', movSource],
+        { windowsHide: true }
+      );
+      ffmpeg.once('error', reject);
+      ffmpeg.once('close', code => {
+        if (code === 0) resolve();
+        else reject(new Error(`MOV fixture creation failed (ffmpeg exit ${code}).`));
+      });
+    });
+
+    const mp4 = path.join(inputDir, 'IMG_0003.MP4');
+    fs.copyFileSync(siteVideo, mp4);
+
+    const heic = path.join(inputDir, 'IMG_0004.HEIC');
+    fs.copyFileSync(still, heic);
+
+    const liar = path.join(inputDir, 'not-a-video.mp4');
+    fs.writeFileSync(liar, Buffer.from('not a video'));
+
+    const doc = path.join(inputDir, 'notes.txt');
+    fs.writeFileSync(doc, 'test file');
+
+    const upload = async (filePath, label) => {
+      const body = new FormData();
+      body.append('file', new Blob([fs.readFileSync(filePath)]), path.basename(filePath));
+
+      const response = await fetch(new URL('/api/upload', config.base), {
+        method: 'POST',
+        redirect: 'error',
+        body,
+        headers: { Cookie: cookie }
+      });
+      const data = await response.json();
+      if (response.status === 201) {
+        for (const uploadedPath of [data.path, data.original]) {
+          if (uploadedPath) uploadedPaths.push(uploadedPath);
+        }
+      }
+      record(results, label, `${response.status} ${data.ok ? 'ok' : 'rejected'}`);
+      return { status: response.status, data };
+    };
+
+    const probe = async servedPath => {
+      if (!servedPath) return { reachable: false, mime: null };
+      const mediaUrl = new URL(servedPath, config.base);
+      assert.equal(mediaUrl.origin, config.base.origin, 'Refusing a non-local media probe.');
+      const response = await fetch(mediaUrl, { redirect: 'error' });
+      return {
+        reachable: response.status === 200,
+        mime: response.headers.get('content-type')
+      };
+    };
+
+    let failures = 0;
+    const check = (name, passed) => {
+      if (!passed) failures += 1;
+      record(results, name, passed ? 'PASS' : 'FAIL');
+    };
+
+    const jpgUpload = await upload(still, 'JPG upload');
+    const jpgProbe = await probe(jpgUpload.data.path);
+    check('JPG stored and served without conversion', jpgUpload.status === 201 && jpgProbe.reachable &&
+      jpgUpload.data.converted === false && jpgUpload.data.playable === true);
+
+    const pngUpload = await upload(png, 'PNG upload');
+    const pngProbe = await probe(pngUpload.data.path);
+    check('PNG stored and served', pngUpload.status === 201 && pngProbe.reachable);
+
+    const movUpload = await upload(movSource, 'MOV upload');
+    const movProbe = await probe(movUpload.data.path);
+    check('MOV converted to playable MP4 and original retained', movUpload.status === 201 &&
+      movUpload.data.converted === true && movUpload.data.playable === true &&
+      Boolean(movUpload.data.original) && movProbe.reachable);
+
+    const mp4Upload = await upload(mp4, 'MP4 upload');
+    const mp4Probe = await probe(mp4Upload.data.path);
+    check('MP4 stored as-is', mp4Upload.status === 201 && mp4Probe.reachable &&
+      mp4Upload.data.converted === false && mp4Upload.data.playable === true);
+
+    const heicUpload = await upload(heic, 'HEIC-named JPEG upload');
+    const heicProbe = await probe(heicUpload.data.path);
+    check('HEIC-named JPEG detected by file content', heicUpload.status === 201 &&
+      heicUpload.data.mime === 'image/jpeg' && heicProbe.reachable &&
+      heicUpload.data.converted === false);
+
+    const liarUpload = await upload(liar, 'Fake MP4 upload');
+    check('Fake MP4 rejected', liarUpload.status === 415);
+
+    const docUpload = await upload(doc, 'Unsupported file upload');
+    check('Unsupported file rejected', docUpload.status >= 400);
+
+    if (failures) process.exitCode = 1;
+  } finally {
+    try {
+      for (const uploadedPath of uploadedPaths) {
+        removeUploadedFile(uploadedPath, config.base, uploadRoot);
+      }
+    } finally {
+      removeInputDirectory(inputDir, config.sandboxRoot);
+    }
+  }
+
+  console.log('=== UPLOAD WORKFLOW TEST ===');
+  console.log(results.join('\n'));
+}
+
+await main();

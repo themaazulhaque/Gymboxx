@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { ApiError, collections, session } from '@/lib/adminApi';
 import type { AdminUser } from '@/lib/types';
 import { Button, Card, Field, Notice, TextInput } from '@/components/admin/kit';
+import NotificationsPanel from '@/components/admin/NotificationsPanel';
 
 export default function AdminSettingsPage() {
   const router = useRouter();
@@ -201,6 +202,8 @@ export default function AdminSettingsPage() {
           </Button>
         </div>
       </Card>
+
+      <NotificationsPanel />
     </div>
   );
 }

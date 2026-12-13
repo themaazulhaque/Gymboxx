@@ -10,11 +10,15 @@ import Reviews, { AddReview } from '@/components/site/Reviews';
 import { SocialGrid } from '@/components/site/Social';
 import { MediaFigure, SectionHead, SplitHeading } from '@/components/site/Bits';
 import MembershipModal from '@/components/site/MembershipModal';
+import StructuredData from '@/components/site/StructuredData';
+import { HOME_TITLE, HOME_DESCRIPTION } from '@/lib/seo';
+import { structuredGraph, exerciseGymSchema, webSiteSchema, webPageSchema, type SiteFacts } from '@/lib/structuredData';
 
 export const metadata: Metadata = {
   title: 'GYMBOXX Reloaded — Premium Gym in Okhla',
-  description:
-    'GYMBOXX Reloaded is a premium training floor in Okhla, New Delhi. Strength, free weights, functional training, cardio and personal training — built around the work nobody sees.'
+  description: HOME_DESCRIPTION,
+  alternates: { canonical: '/' },
+  openGraph: { url: '/' }
 };
 
 /* Every page reads live from MongoDB through the API, so an edit in the admin
@@ -33,6 +37,23 @@ export default async function HomePage() {
      flagged in the admin so the gym can replace them with real profiles
      before launch. The carousel handles empty slots gracefully. */
   const team = trainers;
+
+  /* Structured data, built from the verified business record only. Anything
+     the site does not state (hours, geo, price range, ratings, social
+     profiles) is left out rather than guessed. */
+  const facts: SiteFacts = {
+    name: content.site.name,
+    tagline: content.site.tagline,
+    description: HOME_DESCRIPTION,
+    address: content.site.address,
+    phone: content.site.phone,
+    location: content.site.location
+  };
+  const graph = structuredGraph([
+    exerciseGymSchema(facts),
+    webSiteSchema(facts),
+    webPageSchema({ path: '/', name: HOME_TITLE, description: HOME_DESCRIPTION })
+  ]);
 
   return (
     <SiteShell offers={offers} content={content} links={HOME_LINKS}>
@@ -71,7 +92,7 @@ export default async function HomePage() {
                   </p>
                 </div>
 
-                <MediaFigure number="01" label="The floor / Okhla" delay={2}>
+                <MediaFigure number="01" label="Ahsan Khan" delay={2}>
                   <SmartImage
                     src="/assets/img/intro-frame.jpg"
                     alt="Film still from the GYMBOXX Reloaded hero film: an athlete in a blue shirt holds a dumbbell in a low push-up position."
@@ -116,8 +137,8 @@ export default async function HomePage() {
                 badge="GYMBOXX / OKHLA"
               >
                 <SmartImage
-                  src="/assets/img/training-still.jpg"
-                  alt="Film still: a chrome dumbbell and a forearm braced against the reflective GYMBOXX floor."
+                  src="/assets/img/training-still.png"
+                  alt="Athlete in a white shirt training in a dimly lit gym."
                   width={527}
                   height={612}
                 />
@@ -175,7 +196,15 @@ export default async function HomePage() {
                     className={`eq eq--${EQUIPMENT_SLOTS[index % EQUIPMENT_SLOTS.length]}`}
                     data-reveal
                     key={item._id}
-                    style={{ '--d': index % 2 } as React.CSSProperties}
+                    /* Every equipment plate is shown at the exact shape it was
+                       cropped to, so the framing the administrator chose is the
+                       framing the page shows. */
+                    style={
+                      {
+                        '--d': index % 2,
+                        aspectRatio: item.ratio ? String(item.ratio) : undefined
+                      } as React.CSSProperties
+                    }
                   >
                     <span className="media" data-parallax>
                       <SmartImage src={item.image} alt={item.alt} width={1600} height={1067} />
@@ -381,6 +410,8 @@ export default async function HomePage() {
                     tiers={content.membership.tiers ?? []}
                     gymEmail={content.site.email}
                     label={content.membership.ctaPrimary}
+                    whatsappNumber={content.site.whatsapp}
+                    whatsappMessage={content.membership.whatsappMessage}
                   />
                   {content.site.email ? (
                     <a
@@ -397,6 +428,15 @@ export default async function HomePage() {
                   ) : null}
                 </div>
 
+                {/* The public membership page carries the full pass list, the
+                    prices the administrator has configured and the WhatsApp
+                    enquiry for each one. */}
+                <Link className="link membership__link" href="/memberships">
+                  <span>Membership details</span>
+                  <svg className="icon" aria-hidden="true">
+                    <use href="#i-arrow" />
+                  </svg>
+                </Link>
                 <ul className="membership__benefits" data-reveal style={{ '--d': 3 } as React.CSSProperties}>
                   {content.membership.benefits.map((benefit, index) => (
                     <li key={benefit}>
@@ -565,6 +605,7 @@ export default async function HomePage() {
           </svg>
         </section>
       </main>
+      <StructuredData data={graph} />
     </SiteShell>
   );
 }

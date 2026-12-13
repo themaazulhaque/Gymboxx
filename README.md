@@ -85,17 +85,44 @@ the source.**
 | Variable | Purpose |
 | --- | --- |
 | `MONGODB_URI` | Connection string. Local MongoDB now, Atlas later — no code change needed. |
-| `PORT` | API port (default 4000). |
+| `PORT` | API port. Render injects its own; the default is 4000. |
 | `NODE_ENV` | `development` \| `production`. |
-| `CORS_ORIGIN` | Allowed origin when the API is called cross-origin. |
-| `PUBLIC_URL` | Base URL used to build absolute upload paths. |
-| `JWT_SECRET` | Signs the session token. Rotate before deploying. |
+| `TRUST_PROXY` | Proxy hops trusted for the client IP (default 1, correct on Render). |
+| `CORS_ORIGIN` | Comma-separated origins allowed to call the API directly. Supports `https://*.vercel.app` for previews. |
+| `CORS_ORIGIN_REGEX` | Optional extra origin regexes. |
+| `PUBLIC_URL` | Base URL used to build absolute upload paths. Defaults to `RENDER_EXTERNAL_URL` on Render. |
+| `SITE_URL` | Public front-end URL (monitoring/docs). |
+| `JWT_SECRET` | Signs the session token. A weak or default value stops a production boot. |
 | `JWT_EXPIRES_IN` | Session lifetime (default `8h`). |
+| `COOKIE_SAMESITE` / `COOKIE_SECURE` / `COOKIE_DOMAIN` / `COOKIE_NAME` | Session cookie policy (defaults suit the same-origin rewrite). |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` / `ADMIN_NAME` | The first account, created by `npm run seed`. |
-| `MAX_UPLOAD_BYTES` | Upload ceiling (default 5 MB). |
+| `MAX_UPLOAD_BYTES` / `MAX_VIDEO_BYTES` / `BODY_LIMIT` | Upload and body ceilings (8 MB / 100 MB / 1 MB). |
+| `UPLOAD_DIR` | Working directory for uploads (`/tmp/...` on Render). |
+| `CLOUDINARY_CLOUD_NAME` / `CLOUDINARY_API_KEY` / `CLOUDINARY_API_SECRET` | Cloudinary credentials. Set all three to store uploads in the cloud. |
+| `CLOUDINARY_FOLDER` | Folder prefix in the Cloudinary account (default `gymboxx`). |
+| `MEDIA_DRIVER` | `auto` (default), `cloudinary` or `mock`. |
+| `RATE_LIMIT_*` | Every limiter window and allowance (see `server/.env.example`). |
+| `VAPID_*` | Web push keys. Optional; enquiries save without them. |
 
 `web/` reads `API_ORIGIN` (default `http://localhost:4000`) for server-side
-fetches; the browser uses the rewrite instead.
+fetches and for the `/api/*`, `/uploads/*` and `/socket.io/*` rewrites; the
+browser uses those rewrites instead. The admin panel's live enquiry channel is
+long-polling on `/socket.io`, so it stays same-origin and the httpOnly session
+cookie authorises it — `NEXT_PUBLIC_SOCKET_URL` is only an override for a
+one-host deployment. Both are documented in `web/.env.example`.
+
+### Deployment
+
+Vercel (front end) + Render (API) + MongoDB Atlas + Cloudinary. Step-by-step
+setup, the exact environment variables, the `/health` endpoint and the
+UptimeRobot monitor are in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). The
+Render service is described by `render.yaml`.
+
+### SEO foundation
+
+Technical SEO (canonical URLs, robots.txt, sitemap, JSON-LD, Open Graph card),
+the keyword research and the post-deployment plan live in
+[`docs/SEO/`](docs/SEO) — start with `SEO_AUDIT.md`.
 
 ### Local development credentials
 

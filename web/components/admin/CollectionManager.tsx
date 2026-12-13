@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ApiError, crud } from '@/lib/adminApi';
-import { isYouTubeUrl } from '@/lib/youtube';
+import { isYouTubeUrl, youtubeVideoId } from '@/lib/youtube';
 import MediaCropper, { type CropResult } from './MediaCropper';
 import {
   Badge,
@@ -44,10 +44,18 @@ export type FieldDef =
       rows?: number;
       /** Layout slot the uploaded file is framed to. See `server/src/lib/slots.js`. */
       slot?: string;
+      /** Field whose current value is the slot to frame to, when it changes at runtime. */
+      slotFrom?: string;
       /** Field that receives the cover still taken from a clip. */
       posterKey?: string;
+      /** Field that receives the width/height of the file actually stored. */
+      ratioKey?: string;
+      /** True when the website owns the frame's shape: the framer locks to the slot's ratio. */
+      lockRatio?: boolean;
     })
   | (BaseField & { kind: 'select'; options: SelectOption[] })
+  /* Saved with the record but never edited by hand. */
+  | (BaseField & { kind: 'hidden' })
   | (BaseField & { kind: 'toggle'; toggleLabel?: string })
   /* Blank means omitted. Non-blank values must be non-negative integers. */
   | (BaseField & { kind: 'number'; placeholder?: string })
@@ -177,7 +185,7 @@ export default function CollectionManager({
         next[field.cover] = asString(item[field.cover]) || asString(item.thumb);
         next[field.url] = asString(item[field.url]);
       }
-      else if (field.kind === 'number') {
+      else if (field.kind === 'number' || field.kind === 'hidden') {
         const value = item[field.key];
         next[field.key] = value === undefined || value === null || value === '' ? '' : String(value);
       }
@@ -198,6 +206,17 @@ export default function CollectionManager({
         payload[field.key] = value === true;
         continue;
       }
+      if (field.kind === 'hidden') {
+        /* A derived number (the exported shape of an upload) is sent as a number;
+           anything else travels as the string the API expects. Blank is never
+           sent, so an untouched record keeps what it already has. */
+        const raw = String(value ?? '').trim();
+        if (raw === '') continue;
+        const numeric = Number(raw);
+        payload[field.key] = Number.isFinite(numeric) ? numeric : raw;
+        continue;
+      }
+
       if (field.kind === 'number') {
         const raw = String(value ?? '').trim();
         /* Blank is meaningful: create appends; edit leaves order unchanged.
@@ -244,7 +263,11 @@ export default function CollectionManager({
         payload[field.image] = source === 'image' ? String(draft[field.image] ?? '').trim() : '';
         payload[field.video] = source === 'video' ? String(draft[field.video] ?? '').trim() : '';
         payload[field.cover] = source === 'image' || source === 'youtube' ? '' : String(draft[field.cover] ?? '').trim();
-        payload[field.url] = String(draft[field.url] ?? '').trim();
+        /* The link belongs to the two hosted sources only. Sending a stale
+           Instagram URL with an uploaded image would make the old provider's
+           preview and validation fire on the new card. */
+        payload[field.url] =
+          source === 'instagram' || source === 'youtube' ? String(draft[field.url] ?? '').trim() : '';
 
         if (source === 'image' && !payload[field.image]) {
           errors[field.image] = 'Upload an image, or choose a different media source.';
@@ -356,6 +379,10 @@ export default function CollectionManager({
     const id = `field-${field.key}`;
     const error = fieldErrors[field.key];
 
+    /* A derived value: it is saved with the record but never edited by hand.
+       The exported shape of an uploaded photograph is recorded this way. */
+    if (field.kind === 'hidden') return null;
+
     if (field.kind === 'toggle') {
       return (
         <div className={`field-a${field.wide ? ' field-a--wide' : ''}`} key={field.key}>
@@ -418,6 +445,11 @@ export default function CollectionManager({
     }
 
     if (field.kind === 'media') {
+      /* The slot the framer locks to can follow another field's value, so the
+         shape an upload is cropped to can be decided elsewhere in the form. */
+      const liveSlot = field.slotFrom
+        ? String(draft[field.slotFrom] ?? '') || field.slot
+        : field.slot;
       return (
         <MediaField
           key={field.key}
@@ -427,7 +459,10 @@ export default function CollectionManager({
           error={error}
           value={String(draft[field.key] ?? '')}
           onChange={value => setValue(field.key, value)}
-          slot={field.slot}
+          slot={liveSlot}
+          ratioKey={field.ratioKey}
+          onRatio={value => setValue(field.ratioKey || '', value)}
+          lockRatio={field.lockRatio}
         />
       );
     }
@@ -524,6 +559,18 @@ export default function CollectionManager({
           onChange={(key, value) => setValue(key, value)}
           onSourceChange={value => {
             setValue(field.source, value);
+            /* Switching source must also clear the errors of the fields the
+               previous source used — otherwise an invalid Instagram link keeps
+               its red message after the card becomes a YouTube film. */
+            setFieldErrors(current => {
+              const next = { ...current };
+              delete next[field.url];
+              delete next[field.image];
+              delete next[field.video];
+              delete next[field.cover];
+              delete next[field.source];
+              return next;
+            });
             /* Keep placement in sync: a YouTube video belongs on the
                YouTube side; an Instagram reel on the Instagram side. */
             if (value === 'youtube') setValue('platform', 'youtube');
@@ -875,6 +922,87 @@ function MediaSourceField({
           />
         </Field>
       ) : null}
+
+      {/* Seeing the cover here catches a link that resolves to nothing before
+          the card is saved. A link that loads no cover says so instead of
+          leaving a broken image in the form. */}
+      {source === 'instagram' || source === 'youtube' ? (
+        <SourcePreview source={source} url={url} cover={cover} />
+      ) : null}
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/*  A preview of what an external link will actually render                   */
+/* -------------------------------------------------------------------------- */
+
+/** Instagram's generated JPEG for a public post/reel. */
+function instagramCoverSrc(url: string): string {
+  const match = (url || '').match(/instagram\.com\/(?:reel|p|tv|reels)\/([\w-]+)/i);
+  if (!match?.[1]) return '';
+  return `https://www.instagram.com/p/${match[1]}/media/?size=m`;
+}
+
+/**
+ * Shows the cover an external source will use, trying every candidate size in
+ * order. YouTube's `maxresdefault` does not exist for every upload, so it falls
+ * back to `hqdefault`. If nothing loads, the message is honest — no broken
+ * image icon is left on the form.
+ */
+function SourcePreview({ source, url, cover }: { source: string; url: string; cover: string }) {
+  const candidates =
+    source === 'youtube'
+      ? (() => {
+          const id = youtubeVideoId(url);
+          return id ? [`https://i.ytimg.com/vi/${id}/maxresdefault.jpg`, `https://i.ytimg.com/vi/${id}/hqdefault.jpg`] : [];
+        })()
+      : [cover, instagramCoverSrc(url)].filter(Boolean);
+
+  const [index, setIndex] = useState(0);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setIndex(0);
+    setFailed(false);
+  }, [source, url, cover]);
+
+  if (!url.trim()) return null;
+
+  if (!candidates.length || failed) {
+    return (
+      <p className="media-link-preview__note">
+        {source === 'youtube'
+          ? 'That link does not look like a YouTube video yet.'
+          : 'No cover could be loaded. Upload a cover above so the card never shows a broken image.'}
+      </p>
+    );
+  }
+
+  return (
+    <div className="media-link-preview" data-source={source}>
+      <img
+        src={candidates[index]}
+        alt=""
+        loading="lazy"
+        onLoad={event => {
+          /* YouTube answers a missing `maxresdefault` with a 120×90 grey
+             placeholder rather than a 404. Step down to the next size, and
+             when even the last candidate is that placeholder, say so instead
+             of previewing an image the card will never use. */
+          if (event.currentTarget.naturalWidth <= 120) {
+            if (index < candidates.length - 1) setIndex(index + 1);
+            else setFailed(true);
+          }
+        }}
+        onError={() => {
+          if (index < candidates.length - 1) setIndex(index + 1);
+          else setFailed(true);
+        }}
+      />
+      <span className="media-link-preview__tag">
+        {source === 'youtube' ? 'YouTube thumbnail' : 'Instagram cover'}
+      </span>
     </div>
   );
 }
@@ -1082,7 +1210,10 @@ function MediaField({
   error,
   value,
   onChange,
-  slot = 'gallery'
+  slot = 'gallery',
+  ratioKey,
+  onRatio,
+  lockRatio = false
 }: {
   id: string;
   label: string;
@@ -1091,6 +1222,11 @@ function MediaField({
   value: string;
   onChange: (value: string) => void;
   slot?: string;
+  /** Field that receives the shape of the file that was actually stored. */
+  ratioKey?: string;
+  onRatio?: (value: string) => void;
+  /** The website owns the shape: the framer locks to the slot's ratio. */
+  lockRatio?: boolean;
 }) {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState('');
@@ -1110,6 +1246,9 @@ function MediaField({
     setPending(null);
     setCropOpen(false);
     onChange(result.path);
+    /* The stored file's own width/height, so the public renderer can size its
+       tile to the crop instead of cropping a second time with CSS. */
+    if (result.ratio && ratioKey) onRatio?.(String(Number(result.ratio.toFixed(4))));
     if (result.warning) setWarning(result.warning);
     else if (result.width && result.height) {
       setWarning(`Framed to ${result.shape} (${result.width} × ${result.height}).`);
@@ -1156,6 +1295,7 @@ function MediaField({
           purpose={slot}
           file={pending}
           label={label}
+          lockRatio={lockRatio}
           onResult={onFramed}
           onCancel={() => setPending(null)}
         />
@@ -1166,6 +1306,7 @@ function MediaField({
           purpose={slot}
           source={value}
           label={label}
+          lockRatio={lockRatio}
           onResult={onFramed}
           onCancel={() => setCropOpen(false)}
         />

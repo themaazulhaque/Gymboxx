@@ -24,29 +24,35 @@ export function SectionHead({
 /**
  * A two or three line heading where one line is set in the serif italic.
  * `italicLine` is the zero-based index of that line.
+ *
+ * `as` picks the heading level. Styling is class-driven (`.h2`, `.h2--xl`), so
+ * the level is free to change without altering the page's appearance — used
+ * where a page needs its single H1.
  */
 export function SplitHeading({
   lines,
   italicLine = 0,
   className = 'h2',
   id,
-  reveal = true
+  reveal = true,
+  as: Heading = 'h2'
 }: {
   lines: string[];
   italicLine?: number;
   className?: string;
   id?: string;
   reveal?: boolean;
+  as?: 'h1' | 'h2' | 'h3';
 }) {
   return (
-    <h2 className={className} id={id} {...(reveal ? { 'data-reveal': '' } : {})}>
+    <Heading className={className} id={id} {...(reveal ? { 'data-reveal': '' } : {})}>
       {lines.map((line, index) => (
         <span key={`${line}-${index}`}>
           {index === italicLine ? <em>{line}</em> : line}
           {index < lines.length - 1 ? <br /> : null}
         </span>
       ))}
-    </h2>
+    </Heading>
   );
 }
 

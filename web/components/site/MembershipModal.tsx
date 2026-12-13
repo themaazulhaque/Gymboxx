@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { MembershipTier } from '@/lib/types';
+import { membershipMessage, whatsappHref } from '@/lib/whatsapp';
 
 /* ==========================================================================
    MEMBERSHIP QUOTE WINDOW — pass list first, quote form second.
@@ -17,6 +18,9 @@ interface Props {
   tiers: MembershipTier[];
   gymEmail: string;
   label: string;
+  /** The configured WhatsApp number and prefilled message, when they exist. */
+  whatsappNumber?: string;
+  whatsappMessage?: string;
 }
 
 interface FormErrors {
@@ -33,7 +37,21 @@ type Step = 'tiers' | 'form' | 'sent';
 const mailto = (gymEmail: string, subject: string) =>
   `mailto:${gymEmail}?subject=${encodeURIComponent(subject)}`;
 
-export default function MembershipModal({ tiers, gymEmail, label }: Props) {
+/**
+ * The message that opens in WhatsApp once a request has been saved.
+ * Composed from the pass the visitor chose and the gym's own configuration —
+ * never a plan, term or price that does not exist.
+ */
+const quoteMessage = (base: string, tier: MembershipTier) =>
+  membershipMessage(base, tier.name, { validity: tier.validity, price: tier.price });
+
+export default function MembershipModal({
+  tiers,
+  gymEmail,
+  label,
+  whatsappNumber = '',
+  whatsappMessage = ''
+}: Props) {
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<Step>('tiers');
   const [tier, setTier] = useState<MembershipTier | null>(null);
@@ -102,6 +120,14 @@ export default function MembershipModal({ tiers, gymEmail, label }: Props) {
       return;
     }
 
+    /* The WhatsApp tab is opened here, synchronously, inside the click. Every
+       browser allows a window a user gesture opens; none allow one opened after
+       a network round trip. The tab is then navigated once the enquiry is safely
+       stored, or closed if it is not — so no visitor is left staring at a blank
+       tab because the API was slow or down. */
+    const whatsappTarget = whatsappHref(whatsappNumber, quoteMessage(whatsappMessage, tier));
+    const pendingTab = whatsappTarget ? window.open('about:blank', '_blank') : null;
+
     setSubmitting(true);
     setStatus('Sending your request…');
     setStatusKind('idle');
@@ -132,13 +158,22 @@ export default function MembershipModal({ tiers, gymEmail, label }: Props) {
         setErrors(flat);
         setStatus(data.error || 'The request could not be sent.');
         setStatusKind('error');
+        /* The enquiry never reached us, so the tab must not open either. */
+        pendingTab?.close();
         return;
+      }
+
+      /* The enquiry is on the team's list. Now the chat opens with the pass,
+         the term and the price already written out. */
+      if (pendingTab && whatsappTarget) {
+        pendingTab.location.href = whatsappTarget;
       }
 
       setStep('sent');
     } catch {
       setStatus("That didn't reach the server. Email the team directly instead — the link is below.");
       setStatusKind('error');
+      pendingTab?.close();
     } finally {
       setSubmitting(false);
     }
@@ -405,6 +440,18 @@ export default function MembershipModal({ tiers, gymEmail, label }: Props) {
 
         {step === 'sent' ? (
           <div className="quote__body quote__body--sent">
+            {/* The pass the visitor chose is still in state, so the WhatsApp
+                link can name it. */}
+            {tier
+              ? (() => {
+                  const sentHref = whatsappHref(whatsappNumber, quoteMessage(whatsappMessage, tier));
+                  return sentHref ? (
+                    <a className="quote__sent-wa" href={sentHref} target="_blank" rel="noopener">
+                      Continue on WhatsApp
+                    </a>
+                  ) : null;
+                })()
+              : null}
             <p className="quote__sent-title">Request sent.</p>
             <p className="quote__sent-body">
               It&apos;s on the team&apos;s enquiry list with your pass choice attached. No auto-reply —

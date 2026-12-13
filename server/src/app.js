@@ -6,36 +6,71 @@ import fs from 'node:fs';
 import env from './config/env.js';
 import { attachUser } from './middleware/auth.js';
 import { errorHandler, notFound } from './middleware/error.js';
+import { apiLimiter, writeLimiter } from './middleware/rateLimit.js';
 import { uploadRootDir } from './middleware/upload.js';
+import { health } from './routes/health.js';
 import authRoutes from './routes/auth.js';
 import publicRoutes from './routes/public.js';
 import siteRoutes from './routes/site.js';
 import adminRoutes from './routes/admin.js';
 import adminCollectionRoutes from './routes/adminCollections.js';
 import adminCrudRoutes from './routes/adminCrud.js';
+import pushRoutes from './routes/push.js';
 import uploadRoutes from './routes/upload.js';
 
 const app = express();
 
-app.set('trust proxy', 1);
+/* Render (and every other managed host) terminates TLS in front of the
+   process and forwards the client address in X-Forwarded-For. Trusting one
+   hop is what lets rate limiting and `req.ip` see the real visitor instead of
+   the proxy. TRUST_PROXY overrides it (a numeric hop count, true, or false). */
+app.set('trust proxy', env.trustProxy);
 app.disable('x-powered-by');
+
+/* --------------------------------------------------------------- hardening */
+
+/* Response headers every response carries. A Content-Security-Policy is
+   deliberately absent: the public site embeds YouTube and Instagram players,
+   whose frames and media host a long list of origins. A policy tight enough to
+   matter would break them, and a policy loose enough to allow them is
+   decoration. The Next.js layer carries the site's own headers. */
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  res.setHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
+  if (env.isProd) {
+    /* HSTS is only meaningful over https, and only safe to demand in prod. */
+    res.setHeader('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
+  }
+  next();
+});
+
+/* ------------------------------------------------------------ health probe */
+
+/* Registered before CORS, body parsing, rate limiting and auth: a monitor ping
+   must be answerable even while a proxy or a limiter is misbehaving, and it
+   must never be counted against a real user's allowance. Also served at
+   `/api/health` by routes/site.js, for clients that only probe under `/api`. */
+app.get('/health', health);
+app.head('/health', health);
 
 /* ------------------------------------------------------------------ core */
 
 app.use(
   cors({
     origin: (origin, cb) => {
-      // Same-origin traffic (through the Next.js rewrite) sends no Origin.
+      /* Same-origin traffic (through the Next.js rewrite) sends no Origin. */
       if (!origin) return cb(null, true);
-      const allowed = env.corsOrigin.split(',').map(s => s.trim());
-      cb(null, allowed.includes(origin));
+      cb(null, env.isOriginAllowed(origin));
     },
     credentials: true
   })
 );
 
-app.use(express.json({ limit: '1mb' }));
-app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+app.use(express.json({ limit: env.bodyLimit }));
+app.use(express.urlencoded({ extended: true, limit: env.bodyLimit }));
 app.use(cookieParser());
 app.use(attachUser);
 
@@ -52,12 +87,22 @@ app.use(
 
 /* ---------------------------------------------------------------- routes */
 
+/* One general ceiling for the whole API, then a stricter allowance for admin
+   mutations. Health probes and CORS preflights are skipped by both. */
+app.use('/api', apiLimiter);
+
 app.use('/api/auth', authRoutes);
 app.use('/api/public', publicRoutes);
 app.use('/api', siteRoutes);
+
+/* The write allowance is its own layer so every admin route below inherits it,
+   not only the first mount. GET/HEAD are skipped inside the limiter, so
+   browsing a list never consumes it. */
+app.use('/api/admin', writeLimiter);
 app.use('/api/admin', adminRoutes);
 app.use('/api/admin', adminCollectionRoutes);
 app.use('/api/admin', adminCrudRoutes);
+app.use('/api/admin/push', pushRoutes);
 app.use('/api/upload', uploadRoutes);
 
 /* ------------------------------------------------------- static fallback */

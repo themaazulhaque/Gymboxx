@@ -25,10 +25,17 @@ const DEFAULTS = {
     instagramHandle: '',
     youtube: '',
     address: '',
+    /* Every phone line the gym answers on. `phone` below is the first entry,
+       kept so the membership CTA's `tel:` link keeps working unchanged. */
+    phones: [],
     hours: '',
     hoursNote: '',
     mapUrl: 'https://www.google.com/maps/search/?api=1&query=Okhla%2C%20New%20Delhi',
-    footerNote: ''
+    footerNote: '',
+    /* Contact channels used by the WhatsApp CTA. Empty until the gym fills
+       them in, so the site never publishes a number it was not given. */
+    whatsapp: '',
+    phone: ''
   },
   hero: {
     eyebrow: 'GYMBOXX Reloaded',
@@ -44,7 +51,7 @@ const DEFAULTS = {
   premise: {
     label: '01 — The premise',
     note: 'Okhla, New Delhi',
-    heading: ['Strength is a', 'practice.', 'Not a pose.'],
+    heading: ['Strength is a', 'practice.', 'Founder Gymboxx'],
     italicLine: 2,
     lead: 'GYMBOXX Reloaded is a gym in Okhla, New Delhi, built for the unglamorous part of getting stronger: the early set, the last rep, the week you show up anyway.',
     body: 'No theatre. No shortcuts. A room, the right tools, and a standard you keep.',
@@ -134,7 +141,10 @@ const DEFAULTS = {
        and price — and the quote window lists them in this order. Until then the
        window offers the enquiry form and nothing else. */
     tiers: [],
-    fine: ''
+    fine: '',
+    /* Prefilled WhatsApp message for membership enquiries. Empty means the
+       link opens the chat with whatever the business configured by default. */
+    whatsappMessage: ''
   },
   join: {
     label: '09 — Join',
@@ -214,7 +224,12 @@ const DEFAULTS = {
     voicesHeading: ['Straight', 'from the floor.'],
     voicesItalicLine: 1,
     voicesNoteBody: '',
-    visitLabel: '05 — Visit',
+    achievementsLabel: '05 — Achievements',
+    achievementsNote: '',
+    achievementsHeading: ['Proof,', 'not promises.'],
+    achievementsItalicLine: 1,
+    achievementsNoteBody: '',
+    visitLabel: '06 — Visit',
     visitNote: 'Okhla / New Delhi',
     visitHeading: ['The room is', 'the argument.'],
     visitItalicLine: 1,

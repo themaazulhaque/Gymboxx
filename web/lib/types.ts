@@ -55,6 +55,10 @@ export interface GalleryItem {
   alt: string;
   position: number;
   published: boolean;
+  /** The mosaic position the frame was framed for. Empty on a legacy entry. */
+  slot?: string;
+  /** width / height of the stored file, so the public tile can match it. */
+  ratio?: number | null;
 }
 
 export interface SocialPost {
@@ -156,6 +160,9 @@ export interface EquipmentItem {
   alt: string;
   position: number;
   published: boolean;
+  /** The plate's fixed slot, and the shape the stored file was cropped to. */
+  slot?: string;
+  ratio?: number | null;
 }
 
 /** One pass in the membership quote window — CMS-editable in the admin panel. */
@@ -165,6 +172,27 @@ export interface MembershipTier {
   price: string;
   benefits: string[];
   note: string;
+}
+
+/** Contact details the membership page and WhatsApp CTA read. */
+export interface MembershipSettings {
+  whatsapp: string;
+  phone: string;
+  whatsappMessage: string;
+}
+
+/** A proof point on the About page — CMS-editable in the admin panel. */
+export interface Achievement {
+  _id: string;
+  title: string;
+  description: string;
+  year: string;
+  category: string;
+  image: string;
+  alt: string;
+  icon: '' | 'star' | 'asterisk' | 'pin' | 'expand' | 'arrow';
+  position: number;
+  published: boolean;
 }
 
 export interface SiteCopy {
@@ -177,10 +205,14 @@ export interface SiteCopy {
     instagramHandle: string;
     youtube: string;
     address: string;
+    /** Every phone line the gym answers on, as it should be dialled. */
+    phones: string[];
     hours: string;
     hoursNote: string;
     mapUrl: string;
     footerNote: string;
+    whatsapp: string;
+    phone: string;
   };
   hero: {
     eyebrow: string;
@@ -266,6 +298,7 @@ export interface SiteCopy {
     benefits: string[];
     tiers?: MembershipTier[];
     fine: string;
+    whatsappMessage: string;
   };
   join: {
     label: string;
@@ -298,6 +331,7 @@ export interface SitePayload {
   social: { instagram: SocialPost[]; youtube: SocialPost[] };
   testimonials: Testimonial[];
   equipment: EquipmentItem[];
+  achievements: Achievement[];
   reviews: Review[];
 }
 

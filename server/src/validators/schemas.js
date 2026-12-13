@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { youtubeVideoId } from '../lib/youtube.js';
+import { isSupportedPushEndpoint } from '../lib/pushEndpoint.js';
 
 const trimmed = (max) => z.string().trim().max(max);
 const requiredText = (max, label) =>
@@ -14,6 +15,12 @@ const email = z
   .regex(/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/, 'Enter a valid email address');
 
 const objectId = z.string().regex(/^[a-f\d]{24}$/i, 'Invalid id');
+const pushEndpointSchema = z
+  .string()
+  .trim()
+  .min(1, 'A push endpoint is required')
+  .max(2000, 'That endpoint is too long')
+  .refine(isSupportedPushEndpoint, 'That is not a supported push service endpoint');
 
 export const loginSchema = z.object({
   body: z.object({
@@ -124,6 +131,41 @@ export const enquiryUpdateSchema = z.object({
   })
 });
 
+/* --------------------------------------------------------------------------
+   Web Push
+
+   An endpoint must be an absolute https URL — that is the only shape a push
+   service ever issues, and it keeps an attacker from registering something
+   that is not a real push endpoint. The keys are the public half of the
+   browser's key pair: base64url, bounded length, nothing executable.
+   -------------------------------------------------------------------------- */
+
+export const subscriptionSchema = z.object({
+  body: z.object({
+    endpoint: pushEndpointSchema,
+    keys: z.object({
+      p256dh: z
+        .string()
+        .trim()
+        .min(20, 'That key is not valid')
+        .max(500, 'That key is too long')
+        .regex(/^[A-Za-z0-9_-]+={0,2}$/, 'That key is not valid'),
+      auth: z
+        .string()
+        .trim()
+        .min(20, 'That key is not valid')
+        .max(200, 'That key is too long')
+        .regex(/^[A-Za-z0-9_-]+={0,2}$/, 'That key is not valid')
+    })
+  })
+});
+
+export const publicKeySchema = z.object({
+  body: z.object({
+    endpoint: pushEndpointSchema
+  })
+});
+
 /* Blank/null/omitted order means append on create / preserve on edit.
    It must not be coerced to zero. */
 const optionalPosition = z.preprocess(
@@ -134,6 +176,15 @@ const optionalPosition = z.preprocess(
 export const gallerySchema = z.object({
   body: z.object({
     image: requiredText(500, 'Image'),
+    /* The mosaic position, and the width/height of the file actually stored.
+       Both are written by the website, never chosen by an administrator: the
+       position comes from the fixed sequence on create, and the ratio from the
+       file the upload returned. A legacy entry has neither and renders from
+       its position in the sequence. */
+    slot: z
+      .union([z.enum(['gallery', 'gallery-tall', 'gallery-cinema', 'gallery-wide']), z.literal('')])
+      .optional(),
+    ratio: z.coerce.number().min(0.1).max(10).optional(),
     caption: trimmed(160).optional().default(''),
     alt: trimmed(240).optional().default(''),
     position: optionalPosition,
@@ -237,13 +288,30 @@ const socialBody = z.object({
   published: z.coerce.boolean().optional()
 });
 
-/** Media-source rules, shared by create and update. */
-const socialRules = (body) =>
+/** Media-source rules, shared by create and update.
+ *
+ *  On an update the body is partial: an omitted field means "unchanged", so a
+ *  missing `image` or `url` is not an error by itself. The rule only asks for a
+ *  field that this request actually carries, and always validates a supplied
+ *  link against the chosen source — so an Instagram URL can never be accepted
+ *  on a YouTube card, or the reverse. */
+const socialRules = (body, { partial = false } = {}) =>
   body.superRefine((value, ctx) => {
+    if (partial && Object.keys(value).length === 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [],
+        message: 'Provide at least one field to update.'
+      });
+      return;
+    }
+
     /* A null media type means "a legacy record" — leave it alone. */
     if (!value.mediaType) return;
 
-    if (value.mediaType === 'image' && !value.image) {
+    const given = key => !partial || value[key] !== undefined;
+
+    if (value.mediaType === 'image' && given('image') && !value.image) {
       ctx.addIssue({
         code: 'custom',
         path: ['image'],
@@ -252,10 +320,10 @@ const socialRules = (body) =>
     }
 
     if (value.mediaType === 'video') {
-      if (!value.video) {
+      if (given('video') && !value.video) {
         ctx.addIssue({ code: 'custom', path: ['video'], message: 'Upload a video file.' });
       }
-      if (!value.cover) {
+      if (given('cover') && !value.cover) {
         ctx.addIssue({
           code: 'custom',
           path: ['cover'],
@@ -266,7 +334,9 @@ const socialRules = (body) =>
 
     if (value.mediaType === 'instagram') {
       if (!value.url) {
-        ctx.addIssue({ code: 'custom', path: ['url'], message: 'Paste the Instagram post or reel URL.' });
+        if (!partial) {
+          ctx.addIssue({ code: 'custom', path: ['url'], message: 'Paste the Instagram post or reel URL.' });
+        }
         return;
       }
       const check = instagramUrl().safeParse(value.url);
@@ -277,7 +347,9 @@ const socialRules = (body) =>
 
     if (value.mediaType === 'youtube') {
       if (!value.url) {
-        ctx.addIssue({ code: 'custom', path: ['url'], message: 'Paste the YouTube video URL.' });
+        if (!partial) {
+          ctx.addIssue({ code: 'custom', path: ['url'], message: 'Paste the YouTube video URL.' });
+        }
         return;
       }
       const check = youtubeUrl().safeParse(value.url);
@@ -289,8 +361,46 @@ const socialRules = (body) =>
 
 export const socialSchema = z.object({ body: socialRules(socialBody) });
 
+/** A body with every default removed, so an update only carries what it sent.
+ *  `partial()` alone is not enough: Zod still applies a field's default when
+ *  the key is absent, which would blank the media of a record being edited. */
+const withoutDefaults = schema =>
+  z.object(
+    Object.fromEntries(
+      Object.entries(schema.shape).map(([key, field]) => [
+        key,
+        typeof field.removeDefault === 'function' ? field.removeDefault() : field
+      ])
+    )
+  );
+
 export const socialUpdateSchema = z.object({
-  body: socialRules(socialBody.partial())
+  body: socialRules(withoutDefaults(socialBody).partial(), { partial: true })
+});
+
+/* --------------------------------------------------------------------------
+   Achievements
+   The About-page proof points. Year and category are short display labels, not
+   dates or taxonomy the code interprets. `image` and `icon` are both optional:
+   a card renders with whichever one the admin supplied.
+   -------------------------------------------------------------------------- */
+
+export const achievementSchema = z.object({
+  body: z.object({
+    title: requiredText(160, 'Title'),
+    description: trimmed(600).optional().default(''),
+    year: trimmed(20).optional().default(''),
+    category: trimmed(80).optional().default(''),
+    image: trimmed(500).optional().default(''),
+    alt: trimmed(240).optional().default(''),
+    icon: z.enum(['', 'star', 'asterisk', 'pin', 'expand', 'arrow']).optional().default(''),
+    position: optionalPosition,
+    published: z.coerce.boolean().optional()
+  })
+});
+
+export const achievementUpdateSchema = z.object({
+  body: withoutDefaults(achievementSchema.shape.body)
 });
 
 export const testimonialSchema = z.object({
@@ -309,7 +419,7 @@ export const testimonialSchema = z.object({
 });
 
 export const testimonialUpdateSchema = z.object({
-  body: testimonialSchema.shape.body.partial()
+  body: withoutDefaults(testimonialSchema.shape.body)
 });
 
 export const equipmentSchema = z.object({
@@ -317,6 +427,9 @@ export const equipmentSchema = z.object({
     title: trimmed(100).optional().default(''),
     subtitle: trimmed(140).optional().default(''),
     image: requiredText(500, 'Image'),
+    /* The layout owns the equipment plate's shape; these record what was used. */
+    slot: z.union([z.literal('equipment'), z.literal('')]).optional(),
+    ratio: z.coerce.number().min(0.1).max(10).optional(),
     alt: trimmed(240).optional().default(''),
     position: z.coerce.number().int().min(0).optional(),
     published: z.coerce.boolean().optional()
@@ -354,9 +467,41 @@ export const membershipTierSchema = z.object({
   note: trimmed(500).optional().default('')
 });
 
+export const membershipSettingsSchema = z.object({
+  /* A WhatsApp number is stored as the business typed it. The public link is
+     built from its digits, so spaces, dashes and a leading `+` are harmless —
+     but a value with too few digits to be a real line is refused here rather
+     than saved and then silently hidden from the public page. An empty value
+     is always allowed: it means "no WhatsApp button", not a broken one. */
+  whatsapp: trimmed(40)
+    .optional()
+    .default('')
+    .refine(
+      value => {
+        const digits = value.replace(/\D/g, '');
+        return digits.length === 0 || (digits.length >= 8 && digits.length <= 15);
+      },
+      { message: 'Include the country code — 8 to 15 digits.' }
+    ),
+  phone: trimmed(40)
+    .optional()
+    .default('')
+    .refine(
+      value => {
+        if (!value) return true;
+        if (!/^\+?[\d(][\d().\s-]*$/.test(value)) return false;
+        const digits = value.replace(/\D/g, '');
+        return digits.length >= 8 && digits.length <= 15;
+      },
+      { message: 'Enter 8 to 15 phone digits using common phone punctuation.' }
+    ),
+  whatsappMessage: trimmed(500).optional().default('')
+});
+
 export const membershipSchema = z.object({
   body: z.object({
-    tiers: z.array(membershipTierSchema).max(12)
+    tiers: z.array(membershipTierSchema).max(12),
+    settings: membershipSettingsSchema.optional()
   })
 });
 

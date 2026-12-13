@@ -41,6 +41,8 @@ export default function SiteHeader({
   const [progress, setProgress] = useState(0);
   const [mounted, setMounted] = useState(false);
   const lastFocus = useRef<HTMLElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => setMounted(true), []);
 
@@ -143,6 +145,10 @@ export default function SiteHeader({
     shell?.setAttribute('inert', '');
     document.body.classList.add('menu-open');
 
+    /* Moving focus into the sheet makes the keyboard path start at Close
+       instead of wherever the page was before. */
+    const focusTimer = window.setTimeout(() => closeButtonRef.current?.focus(), 60);
+
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -151,25 +157,51 @@ export default function SiteHeader({
     };
     document.addEventListener('keydown', closeOnEscape);
 
+    /* The sheet is inset inside the frame, so a press on the exposed page
+       around it is a backdrop press: close instead of leaving a dead area. */
+    const closeOnOutsidePress = (event: PointerEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        closeMenu();
+      }
+    };
+    document.addEventListener('pointerdown', closeOnOutsidePress);
+
     const closeOnResize = () => {
       if (window.innerWidth > 980) closeMenu();
     };
     window.addEventListener('resize', closeOnResize);
 
     return () => {
+      window.clearTimeout(focusTimer);
       shell?.removeAttribute('inert');
       document.body.classList.remove('menu-open');
       document.removeEventListener('keydown', closeOnEscape);
+      document.removeEventListener('pointerdown', closeOnOutsidePress);
       window.removeEventListener('resize', closeOnResize);
     };
   }, [menuOpen, closeMenu]);
   const menu = (
-    <div className="menu" id="site-menu" aria-hidden={!menuOpen} data-menu>
+    <div
+      ref={menuRef}
+      /* `.menu` is hidden by default; `is-open` is the class the stylesheet
+         reveals it with and the one the legacy script used to toggle. */
+      className={`menu${menuOpen ? ' is-open' : ''}`}
+      id="site-menu"
+      aria-hidden={!menuOpen}
+      inert={!menuOpen}
+      data-menu
+    >
       <div className="menu__top">
         <p className="menu__brand">
           GYMBO<span>XX</span> <em>Reloaded</em>
         </p>
-        <button className="menu__close" type="button" aria-label="Close menu" onClick={closeMenu}>
+        <button
+          ref={closeButtonRef}
+          className="menu__close"
+          type="button"
+          aria-label="Close menu"
+          onClick={closeMenu}
+        >
           <span>Close</span>
           <svg className="icon" aria-hidden="true">
             <use href="#i-close" />

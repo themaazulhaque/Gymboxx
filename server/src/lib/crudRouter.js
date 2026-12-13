@@ -20,7 +20,10 @@ export const crudRouter = ({
   activity,
   activityType = 'content.updated',
   canWrite = ['owner', 'admin', 'editor'],
-  afterList
+  afterList,
+  /* Runs before a create, and may add fields the administrator never supplies —
+     the layout's own slot assignment lives here so the system owns it. */
+  beforeCreate
 }) => {
   const router = Router();
   router.use(requireAuth);
@@ -79,7 +82,7 @@ export const crudRouter = ({
         const currentMax = Number((highest || {}).position);
         payload.position = Number.isFinite(currentMax) && currentMax >= 0 ? currentMax + 1 : 0;
       }
-      const item = await model.create(payload);
+      const item = await model.create(beforeCreate ? await beforeCreate(payload) : payload);
 
       if (activity) {
         await logActivity({

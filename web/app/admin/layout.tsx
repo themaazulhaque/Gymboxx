@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import AdminShell from '@/components/admin/AdminShell';
+import Sprite from '@/components/site/Sprite';
 
 export const metadata: Metadata = {
   title: {
@@ -16,6 +17,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           overrides the site defaults; it ships in the first SSR byte, so
           there is no flash of unstyled admin UI. */}
       <link rel="stylesheet" href="/assets/css/admin.css" />
+      <Sprite />
       <AdminShell>{children}</AdminShell>
     </>
   );

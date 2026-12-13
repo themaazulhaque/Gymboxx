@@ -2,19 +2,34 @@ import jwt from 'jsonwebtoken';
 import env from '../config/env.js';
 import { User } from '../models/User.js';
 
-export const AUTH_COOKIE = 'gymboxx_admin_token';
+export const AUTH_COOKIE = env.cookie.name;
 
 export const signToken = user =>
-  jwt.sign({ sub: user._id.toString(), role: user.role, email: user.email }, env.jwtSecret, {
-    expiresIn: env.jwtExpiresIn
-  });
+  jwt.sign(
+    { sub: user._id.toString(), role: user.role, email: user.email, ver: user.tokenVersion ?? 0 },
+    env.jwtSecret,
+    { expiresIn: env.jwtExpiresIn }
+  );
+
+/**
+ * Retires every token issued for this user before now.
+ *
+ * Called by sign-out and by a password change, so both genuinely end the
+ * sessions rather than only dropping the cookie in this one browser.
+ */
+export const revokeSessions = async user => {
+  await User.findByIdAndUpdate(user._id, { $inc: { tokenVersion: 1 } });
+};
 
 export const setAuthCookie = (res, token) => {
-  const isLocalhost = !env.isProd;
+  /* The browser sees the Next.js origin (the rewrite forwards this Set-Cookie),
+     so a Lax cookie is enough in production. The values come from the
+     environment for a deployment that really is cross-site. */
   res.cookie(AUTH_COOKIE, token, {
     httpOnly: true,
-    sameSite: isLocalhost ? 'none' : 'lax',
-    secure: isLocalhost ? true : env.isProd,
+    sameSite: env.cookie.sameSite,
+    secure: env.cookie.secure,
+    domain: env.cookie.domain,
     maxAge: 1000 * 60 * 60 * 8,
     path: '/'
   });
@@ -37,8 +52,12 @@ export const attachUser = async (req, _res, next) => {
   if (!token) return next();
   try {
     const payload = jwt.verify(token, env.jwtSecret);
-    const user = await User.findById(payload.sub).select('name email role active');
-    if (user && user.active) req.user = user;
+    /* The hidden tokenVersion is read so a token signed before a sign-out or
+       a password change can be recognised as retired. */
+    const user = await User.findById(payload.sub).select('name email role active tokenVersion');
+    const retired =
+      !user || !user.active || Number(payload.ver ?? 0) !== Number(user.tokenVersion ?? 0);
+    if (!retired) req.user = user;
   } catch {
     /* invalid or expired token — treated as anonymous */
   }

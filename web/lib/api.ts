@@ -2,8 +2,13 @@ import type { SitePayload } from './types';
 
 /* Server-side origin of the API. The browser never uses this — it calls
    `/api/*` on the Next.js origin, which is rewritten to the API in
-   `next.config.mjs`. */
-export const API_ORIGIN = process.env.API_ORIGIN || 'http://localhost:4000';
+   `next.config.mjs`.
+
+   `API_ORIGIN` is the one deployment setting: the same value feeds the
+   rewrites, so the server render and the proxy always agree. On Vercel a
+   missing value already stops the build (see next.config.mjs); locally it
+   falls back to the historical :4000. */
+export const API_ORIGIN = (process.env.API_ORIGIN || 'http://localhost:4000').replace(/\/+$/, '');
 
 /**
  * Fetches the full public site payload from the API.

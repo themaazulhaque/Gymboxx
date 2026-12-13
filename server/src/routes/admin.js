@@ -74,13 +74,25 @@ const membershipTiersOf = data => {
   return Array.isArray(tiers) ? tiers : null;
 };
 
+/** The contact settings the WhatsApp CTA reads, merged over their defaults. */
+const membershipSettingsOf = data => {
+  const defaults = SITE_CONTENT_DEFAULTS?.site || {};
+  const membership = SITE_CONTENT_DEFAULTS?.membership || {};
+  return {
+    whatsapp: String(data?.site?.whatsapp ?? defaults.whatsapp ?? ''),
+    phone: String(data?.site?.phone ?? defaults.phone ?? ''),
+    whatsappMessage: String(data?.membership?.whatsappMessage ?? membership.whatsappMessage ?? '')
+  };
+};
+
 router.get('/membership', async (_req, res, next) => {
   try {
     const doc = await SiteContent.findOne({ key: 'main' }).lean();
     const fallback = SITE_CONTENT_DEFAULTS?.membership?.tiers || [];
     res.json({
       ok: true,
-      items: membershipTiersOf(doc?.data) ?? fallback
+      items: membershipTiersOf(doc?.data) ?? fallback,
+      settings: membershipSettingsOf(doc?.data)
     });
   } catch (error) {
     next(error);
@@ -101,11 +113,20 @@ router.put(
         note: tier.note.trim()
       }));
 
-      /* Atomic array replacement. `$set` touches only `membership.tiers`;
-         every sibling in `membership` and `SiteContent.data` is preserved. */
+      /* Atomic, path-scoped writes. `$set` touches only the pass list and, when
+         sent, the contact settings — every sibling in `SiteContent.data` is
+         preserved, so saving the passes can never clear the About page. */
+      const update = { 'data.membership.tiers': tiers };
+      const settings = req.valid.body.settings;
+      if (settings) {
+        update['data.site.whatsapp'] = settings.whatsapp.trim();
+        update['data.site.phone'] = settings.phone.trim();
+        update['data.membership.whatsappMessage'] = settings.whatsappMessage.trim();
+      }
+
       await SiteContent.findOneAndUpdate(
         { key: 'main' },
-        { $set: { 'data.membership.tiers': tiers } },
+        { $set: update },
         { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
       );
 
@@ -117,7 +138,8 @@ router.put(
         targetId: 'main'
       });
 
-      res.json({ ok: true, items: tiers });
+      const doc = await SiteContent.findOne({ key: 'main' }).lean();
+      res.json({ ok: true, items: tiers, settings: membershipSettingsOf(doc?.data) });
     } catch (error) {
       next(error);
     }

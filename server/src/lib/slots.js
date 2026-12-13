@@ -25,6 +25,8 @@ export const MEDIA_SLOTS = [
   { id: 'equipment', label: 'Equipment plate', ratio: 3 / 4, kind: 'image', note: 'One of the seven equipment frames.' },
   { id: 'trainer', label: 'Trainer portrait', ratio: 3 / 4, kind: 'image', note: 'The portrait plate in the trainer carousel.' },
   { id: 'gallery', label: 'Gallery frame', ratio: 3 / 2, kind: 'image', note: 'A frame in the room mosaic.' },
+  { id: 'gallery-tall', label: 'Gallery tall frame', ratio: 2 / 3, kind: 'image', note: 'The upright frame the mosaic staggers between the wide ones.' },
+  { id: 'gallery-cinema', label: 'Gallery wide frame', ratio: 16 / 10, kind: 'image', note: 'The wider frame beside a tall one in the mosaic.' },
   { id: 'gallery-wide', label: 'Gallery strip', ratio: 3 / 1, kind: 'image', note: 'The full-width strip at the end of the mosaic.' },
   { id: 'instagram', label: 'Instagram reel card', ratio: 9 / 16, kind: 'both', note: 'The vertical reel card.' },
   { id: 'youtube', label: 'YouTube film card', ratio: 16 / 9, kind: 'both', note: 'The wide film card.' },
@@ -32,10 +34,61 @@ export const MEDIA_SLOTS = [
   { id: 'about-hero', label: 'About hero', ratio: 3 / 2, kind: 'image', note: 'The full-bleed image at the top of About.' },
   { id: 'about-story', label: 'About story', ratio: 4 / 5, kind: 'image', note: 'The still beside the story copy.' },
   { id: 'founder', label: 'Founder portrait', ratio: 3 / 4, kind: 'image', note: 'The founder portrait.' },
+  { id: 'achievement', label: 'Achievement card', ratio: 4 / 3, kind: 'image', note: 'The photograph on an About-page achievement card.' },
   { id: 'avatar', label: 'Avatar', ratio: 1, kind: 'image', note: 'A square avatar or logo.' }
 ];
 
 export const DEFAULT_SLOT = 'gallery';
+
+/* ---------------------------------------------------------------------------
+   THE ROOM MOSAIC — one fixed, repeating sequence.
+
+   The website owns the aspect-ratio system. An administrator never picks a
+   shape or a mosaic position: they position and zoom the photograph inside the
+   frame the layout has already decided on.
+
+   The sequence repeats in a fixed rhythm of four — a landscape frame, a tall
+   portrait, a cinema frame and a full-width band — which is what the editorial
+   mosaic is built from. The next upload takes the next position in that
+   sequence, so the rhythm is deliberate and no administrator can break it.
+
+   At a column width of w the four heights are 2/3·w, 3/2·w, 10/16·w and 1/3·w,
+   which sum to 2.5·w per cycle — a pattern that divides cleanly across the
+   masonry's columns and leaves no awkward blank space.
+   -------------------------------------------------------------------------- */
+
+export const GALLERY_SEQUENCE = ['gallery', 'gallery-tall', 'gallery-cinema', 'gallery-wide'];
+
+/** The slot a frame at this index of the sequence occupies. */
+export function slotForIndex(index) {
+  const safe = Number.isFinite(index) && index >= 0 ? Math.floor(index) : 0;
+  return GALLERY_SEQUENCE[safe % GALLERY_SEQUENCE.length];
+}
+
+/** The slot the next uploaded frame should take, given how many exist. */
+export function nextGallerySlot(count) {
+  return slotForIndex(Number.isFinite(count) && count >= 0 ? Math.floor(count) : 0);
+}
+
+/**
+ * The shape a frame is displayed at.
+ *
+ *   stored ratio      what the file actually is, recorded when it was framed
+ *   stored slot       a frame filed before ratios were recorded
+ *   sequence slot     the shape its position in the mosaic always has
+ *
+ * A frame with nothing recorded falls back to the sequence, which is the same
+ * shape the layout would have given it anyway — so a legacy gallery renders
+ * without being re-cropped or stretched.
+ */
+export function galleryRatioOf(item, index) {
+  const stored = item?.ratio;
+  if (Number.isFinite(stored) && stored > 0) return stored;
+  if (item?.slot && MEDIA_SLOTS.some(entry => entry.id === item.slot)) {
+    return MEDIA_SLOTS.find(entry => entry.id === item.slot).ratio;
+  }
+  return slotById(slotForIndex(index)).ratio;
+}
 
 /** The slot with this id, or a sensible fallback when the id is unknown. */
 export function slotById(id) {

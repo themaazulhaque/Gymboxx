@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { SocialPost, Testimonial } from '@/lib/types';
-import { isYouTubeUrl, youtubeEmbedSrc, youtubeVideoId } from '@/lib/youtube';
+import { isYouTubeUrl, youtubeEmbedSrc, youtubeThumbnails, youtubeVideoId } from '@/lib/youtube';
 import SmartImage from './SmartImage';
 
 type AnyItem = SocialPost | Testimonial;
@@ -140,6 +140,110 @@ function instagramReelCoverSrc(url: string): string {
   return `https://www.instagram.com/p/${match[1]}/media/?size=m`;
 }
 
+/**
+ * The cover of an Instagram reel.
+ *
+ * Prefers the cover uploaded in the admin panel, then falls back to the
+ * thumbnail Instagram generates for the reel. If neither loads — Instagram
+ * blocks the request, or the post has been deleted — the block says so instead
+ * of leaving a torn image or an unpainted hole in the grid.
+ */
+function InstagramCover({ src, url }: { src: string; url: string }) {
+  const candidates = [src, instagramReelCoverSrc(url)].filter(Boolean) as string[];
+  const [index, setIndex] = useState(0);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setIndex(0);
+    setFailed(false);
+  }, [src, url]);
+
+  if (!candidates.length || failed) {
+    return <span className="vcard__reel-empty">Instagram reel</span>;
+  }
+
+  return (
+    <img
+      src={candidates[index]}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      onError={() => {
+        if (index < candidates.length - 1) setIndex(index + 1);
+        else setFailed(true);
+      }}
+    />
+  );
+}
+
+/**
+ * A public YouTube video.
+ *
+ * The card shows YouTube's own generated cover (the sharpest size that exists
+ * for this upload, falling back to the always-present `hqdefault`). The video
+ * itself loads only when the visitor asks for it: an embed is a player from
+ * another origin, so prefetching one for every card on the page is slow and
+ * plays nothing. Clicking the cover swaps in the player, started by that click
+ * — which is exactly the gesture browsers require before a video may play.
+ */
+function YouTubeMedia({ item, url }: { item: SocialPost; url: string }) {
+  const candidates = youtubeThumbnails(url);
+  const [index, setIndex] = useState(0);
+  const [playing, setPlaying] = useState(false);
+
+  useEffect(() => {
+    setIndex(0);
+    setPlaying(false);
+  }, [url]);
+
+  if (!candidates.length) return null;
+
+  if (playing) {
+    return (
+      <iframe
+        className="vcard__youtube"
+        src={youtubeEmbedSrc(url, 'autoplay=1&rel=0')}
+        title={item.title || 'YouTube video'}
+        loading="lazy"
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+        referrerPolicy="strict-origin-when-cross-origin"
+        allowFullScreen
+      />
+    );
+  }
+
+  return (
+    <button
+      className="vcard__ytcover"
+      type="button"
+      onClick={() => setPlaying(true)}
+      aria-label={`Play ${item.title || 'YouTube video'}`}
+    >
+      <img
+        src={candidates[index]}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        onLoad={event => {
+          /* `maxresdefault` answers with a 120×90 grey placeholder instead of
+             a 404 when the upload has no HD art, so step down on its size. */
+          if (event.currentTarget.naturalWidth <= 120 && index < candidates.length - 1) {
+            setIndex(index + 1);
+          }
+        }}
+        onError={() => {
+          if (index < candidates.length - 1) setIndex(index + 1);
+        }}
+      />
+      <span className="vcard__play" aria-hidden="true">
+        <svg className="icon">
+          <use href="#i-play" />
+        </svg>
+      </span>
+    </button>
+  );
+}
+
 function SocialCard({ item }: { item: SocialPost }) {
   const platform = item.platform;
   const media = mediaOf(item);
@@ -164,17 +268,7 @@ function SocialCard({ item }: { item: SocialPost }) {
             cover, Instagram's generated reel thumbnail is used.
             A YouTube video renders through YouTube's own player. */}
         {media.kind === 'youtube' ? (
-          youtubeEmbedSrc(media.url) ? (
-            <iframe
-              className="vcard__youtube"
-              src={youtubeEmbedSrc(media.url)}
-              title={item.title || 'YouTube video'}
-              loading="lazy"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-              referrerPolicy="strict-origin-when-cross-origin"
-              allowFullScreen
-            />
-          ) : null
+          <YouTubeMedia item={item} url={media.url} />
         ) : coverOnly ? (
           <a
             className="vcard__reel-link"
@@ -183,20 +277,7 @@ function SocialCard({ item }: { item: SocialPost }) {
             rel="noopener noreferrer"
             aria-label={`Open ${item.title || 'Instagram reel'} on Instagram`}
           >
-            {media.cover ? (
-              <SmartImage src={media.cover} alt="" width={900} height={1600} />
-            ) : instagramReelCoverSrc(media.url) ? (
-              <img
-                src={instagramReelCoverSrc(media.url)}
-                alt=""
-                width={900}
-                height={1600}
-                loading="lazy"
-                decoding="async"
-              />
-            ) : (
-              <span className="sr-only">Open on Instagram</span>
-            )}
+            <InstagramCover src={media.cover} url={media.url} />
           </a>
         ) : media.cover ? (
           <SmartImage src={media.cover} alt="" width={900} height={1600} />
@@ -257,6 +338,19 @@ function SocialCard({ item }: { item: SocialPost }) {
 }
 
 function TestimonialCard({ item, handle, onOpen }: { item: Testimonial; handle: string; onOpen: () => void }) {
+  /* What this card can actually do decides what it is allowed to promise.
+     A card with an uploaded clip previews on hover; a card that only links to
+     Instagram says so instead of advertising a hover that would do nothing. */
+  const hasPreview = Boolean(item.preview);
+  const linksOut = Boolean(item.url);
+  const hint = hasPreview
+    ? 'Hover to preview'
+    : linksOut
+      ? /* Instagram's embed is a player, not a link out: opening the card
+           starts it. The card says what it will do. */
+        'Tap to watch'
+      : '';
+
   return (
     <article className={`tcard tone-${item.tone || 'cobalt'}`} data-preview={item.preview ? '' : undefined}>
       <div className="tcard__media">
@@ -268,8 +362,8 @@ function TestimonialCard({ item, handle, onOpen }: { item: Testimonial; handle: 
           </svg>
           Instagram / testimonial
         </span>
-        <span className="tcard__hint tcard__hint--hover">Hover to preview</span>
-        <span className="tcard__hint tcard__hint--tap">Tap to preview</span>
+        {hint ? <span className="tcard__hint tcard__hint--hover">{hint}</span> : null}
+        {hasPreview ? <span className="tcard__hint tcard__hint--tap">Tap to preview</span> : null}
       </div>
       <div className="tcard__body">
         <div className="tcard__meta">
@@ -326,7 +420,8 @@ function pauseActiveVideo() {
   } catch {
     /* not loaded yet */
   }
-  video.closest('[data-video]')?.classList.remove('is-previewing');
+  /* Both card families carry the marker that switches the cover for the video. */
+  video.closest('[data-video], [data-preview]')?.classList.remove('is-previewing');
 }
 
 /**
@@ -561,6 +656,22 @@ function InlinePreview({ src, poster, label }: { src: string; poster: string; la
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const toggleRef = useRef<HTMLButtonElement | null>(null);
   const [playing, setPlaying] = useState(false);
+  /* A preview is silent by default: browsers refuse to autoplay audio without a
+     user gesture, and a hover is not one. The choice follows the page-wide
+     preference, so turning the sound on anywhere applies to every card. */
+  const [soundOn, setSoundOn] = useState(false);
+
+  useEffect(() => {
+    const onSoundChange = (enabled: boolean) => {
+      setSoundOn(enabled);
+      const video = videoRef.current;
+      if (video) video.muted = !enabled;
+    };
+    soundListeners.add(onSoundChange);
+    return () => {
+      soundListeners.delete(onSoundChange);
+    };
+  }, []);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -583,9 +694,20 @@ function InlinePreview({ src, poster, label }: { src: string; poster: string; la
     };
 
     const play = () => {
+      /* One at a time across the whole page, exactly as the social cards do:
+         starting this preview stops whatever was already playing. */
+      pauseActiveVideo();
+      activeVideo.current = video;
+      video.muted = !soundPreference.enabled;
       const attempt = video.play();
       if (attempt && typeof attempt.catch === 'function') {
-        attempt.catch(() => setState(false));
+        attempt.catch(() => {
+          /* The browser refused sound on this gesture; fall back to silent
+             rather than leaving the card claiming to play. */
+          video.muted = true;
+          setSoundPreference(false);
+          setState(false);
+        });
       }
       setState(true);
     };
@@ -598,7 +720,23 @@ function InlinePreview({ src, poster, label }: { src: string; poster: string; la
         /* not loaded yet */
       }
       setState(false);
+      if (activeVideo.current === video) activeVideo.current = null;
     };
+
+    const onSoundClick = (event: MouseEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const nowMuted = !video.muted;
+      video.muted = nowMuted;
+      setSoundPreference(!nowMuted);
+      if (!nowMuted && video.paused) {
+        pinned = true;
+        play();
+      }
+    };
+
+    const soundButton = card.querySelector<HTMLButtonElement>('.vcard__sound');
+    soundButton?.addEventListener('click', onSoundClick);
 
     toggle.addEventListener('click', event => {
       event.preventDefault();
@@ -634,6 +772,14 @@ function InlinePreview({ src, poster, label }: { src: string; poster: string; la
     return () => {
       reduceMotion.removeEventListener?.('change', onMotionChange);
       document.removeEventListener('visibilitychange', onVisibility);
+      card
+        .querySelector<HTMLButtonElement>('.vcard__sound')
+        ?.removeEventListener('click', onSoundClick);
+      /* A card that scrolls out of view, or unmounts, must not keep playing. */
+      if (activeVideo.current === video) {
+        activeVideo.current = null;
+        video.pause();
+      }
     };
   }, [label]);
 
@@ -643,7 +789,7 @@ function InlinePreview({ src, poster, label }: { src: string; poster: string; la
         className="vcard__video"
         ref={videoRef}
         data-preview-video
-        muted
+        muted={!soundOn}
         loop
         playsInline
         preload="none"
@@ -665,6 +811,24 @@ function InlinePreview({ src, poster, label }: { src: string; poster: string; la
         </svg>
         <svg className="icon icon--pause" aria-hidden="true">
           <use href="#i-pause" />
+        </svg>
+      </button>
+
+      {/* Sound. A preview starts muted because browsers refuse to autoplay
+          audio, so this is how a visitor asks for it. */}
+      <button
+        className={`vcard__sound${soundOn ? ' is-on' : ''}`}
+        type="button"
+        aria-pressed={soundOn}
+        aria-label={`${soundOn ? 'Mute' : 'Unmute'} ${label}`}
+      >
+        <svg className="icon icon--muted" aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M11 5 6.5 9H3v6h3.5L11 19V5Z" fill="currentColor" stroke="none" />
+          <path d="m16 9 5 6m0-6-5 6" />
+        </svg>
+        <svg className="icon icon--sound" aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M11 5 6.5 9H3v6h3.5L11 19V5Z" fill="currentColor" stroke="none" />
+          <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" />
         </svg>
       </button>
     </>

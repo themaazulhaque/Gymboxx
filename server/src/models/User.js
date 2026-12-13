@@ -15,7 +15,12 @@ const userSchema = new mongoose.Schema(
     name: { type: String, required: true, trim: true, maxlength: 120 },
     role: { type: String, enum: ['owner', 'admin', 'editor'], default: 'editor' },
     lastLoginAt: { type: Date, default: null },
-    active: { type: Boolean, default: true }
+    active: { type: Boolean, default: true },
+    /* Every token carries the value this field had when it was signed.
+       Signing out (or changing the password) bumps it, which retires every
+       token issued before that moment — a JWT is stateless, so without this a
+       signed-out or stolen token would stay valid until it expired. */
+    tokenVersion: { type: Number, default: 0, select: false }
   },
   { timestamps: true }
 );

@@ -5,12 +5,23 @@ import SiteShell, { ABOUT_LINKS } from '@/components/site/SiteShell';
 import SmartImage from '@/components/site/SmartImage';
 import { TestimonialGrid } from '@/components/site/Social';
 import { SectionHead, SplitHeading } from '@/components/site/Bits';
+import StructuredData from '@/components/site/StructuredData';
+import { structuredGraph, breadcrumbSchema, webPageSchema } from '@/lib/structuredData';
+
+const ABOUT_DESCRIPTION =
+  'About GYMBOXX Reloaded: the room, the philosophy, the founder and the member stories yet to be published. A premium training floor in Okhla, New Delhi.';
 
 export const metadata: Metadata = {
   /* The root layout already appends "— GYMBOXX Reloaded". */
-  title: 'About',
-  description:
-    'About GYMBOXX Reloaded: the room, the philosophy, the founder and the member stories yet to be published. A premium training floor in Okhla, New Delhi.'
+  title: 'About the Gym — Okhla, New Delhi',
+  description: ABOUT_DESCRIPTION,
+  alternates: { canonical: '/about' },
+  openGraph: {
+    title: 'About GYMBOXX Reloaded — Okhla, New Delhi',
+    description: ABOUT_DESCRIPTION,
+    url: '/about'
+  }
+  /* No `twitter` block: the layout's summary_large_image card is inherited. */
 };
 
 export const dynamic = 'force-dynamic';
@@ -51,7 +62,7 @@ const PHILOSOPHY_FALLBACK: Principle[] = [
 
 export default async function AboutPage() {
   const site = await getSiteData();
-  const { content, testimonials } = site;
+  const { content, testimonials, achievements } = site;
   const about = content.about as AboutCopy;
   const site_ = content.site;
 
@@ -74,7 +85,23 @@ export default async function AboutPage() {
      profile waits for a name; the testimonial wall waits for a post that
      actually links somewhere. */
   const founderName = text('founderName');
-  const hasFounder = Boolean(founderName);
+  /* The founder photograph is the site's own asset, exactly as the page hero and
+     the story image each fall back to a bundled still. A blank name no longer
+     removes the whole block: the section renders whenever it has a photograph or
+     something real to say, and the name simply stays out of it. */
+  const founderImageSrc = text('founderImage') || '/assets/img/founder.jpg';
+  const hasFounderText =
+    Boolean(founderName) ||
+    Boolean(text('founderQuote').length) ||
+    Boolean(text('founderRole')) ||
+    Boolean(text('founderMessage1') || text('founderMessage2')) ||
+    Boolean(text('founderStory') || text('founderVision')) ||
+    Boolean(text('founderCaption'));
+  /* The photograph is always available - it is the site's own asset, like the page
+     hero and the story still. So the founder block is present whenever there is a
+     photograph for it, which is always, and the empty fields simply stay out of the
+     layout rather than taking the whole section with them. */
+  const hasFounder = Boolean(founderImageSrc);
   const memberVoices = testimonials.filter(item => Boolean(item.url));
 
   return (
@@ -252,16 +279,18 @@ export default async function AboutPage() {
 
         {/* -------------------------------------------------- founder */}
         {hasFounder ? (
-          <section className="section founder" id="founder" aria-labelledby="founder-title">
+          <section className="section founder" id="founder" aria-labelledby="founder-heading">
             <div className="wrap">
-              <SectionHead label={text('founderLabel')} note={text('founderNote')} />
+              <div id="founder-heading">
+                <SectionHead label={text('founderLabel')} note={text('founderNote')} />
+              </div>
 
               <div className="founder__grid">
                 <figure className="founder__media" data-reveal>
                   <div className="media" data-parallax>
                     <SmartImage
-                      src={text('founderImage')}
-                      alt={founderName}
+                      src={founderImageSrc}
+                      alt={founderName || 'The founder of GYMBOXX Reloaded'}
                       width={1200}
                       height={1800}
                     />
@@ -275,15 +304,19 @@ export default async function AboutPage() {
                 </figure>
 
                 <div className="founder__body">
-                  <div className="founder__meta" data-reveal>
-                    <span>Founder / {founderName}</span>
-                  </div>
+                  {founderName ? (
+                    <div className="founder__meta" data-reveal>
+                      <span>Founder / {founderName}</span>
+                    </div>
+                  ) : null}
 
-                  <SplitHeading
-                    lines={lines('founderQuote')}
-                    italicLine={lines('founderQuote').length - 1}
-                    id="founder-title"
-                  />
+                  {lines('founderQuote').length ? (
+                    <SplitHeading
+                      lines={lines('founderQuote')}
+                      italicLine={lines('founderQuote').length - 1}
+                      id="founder-title"
+                    />
+                  ) : null}
                   {text('founderRole') ? (
                     <p className="founder__role" data-reveal style={{ '--d': 2 } as React.CSSProperties}>
                       {text('founderRole')}
@@ -358,6 +391,69 @@ export default async function AboutPage() {
           </section>
         ) : null}
 
+        {/* --------------------------------------------- achievements */}
+        {achievements.length ? (
+          <section className="section achievements" id="achievements" aria-labelledby="achievements-title">
+            <div className="wrap">
+              <SectionHead label={text('achievementsLabel')} note={text('achievementsNote')} />
+
+              <div className="achievements__head">
+                <SplitHeading
+                  lines={
+                    lines('achievementsHeading').length ? lines('achievementsHeading') : ['Proof,', 'not promises.']
+                  }
+                  italicLine={number('achievementsItalicLine', 1)}
+                  id="achievements-title"
+                />
+                {text('achievementsNoteBody') ? (
+                  <p className="achievements__note" data-reveal style={{ '--d': 1 } as React.CSSProperties}>
+                    {text('achievementsNoteBody')}
+                  </p>
+                ) : null}
+              </div>
+
+              <ol className="achievements__grid">
+                {achievements.map((item, index) => (
+                  <li
+                    className="ach"
+                    key={item._id}
+                    data-reveal
+                    style={{ '--d': Math.min(index, 6) } as React.CSSProperties}
+                  >
+                    <div className={`ach__media${item.image ? '' : ' ach__media--glyph'}`}>
+                      {item.image ? (
+                        <SmartImage
+                          src={item.image}
+                          alt={item.alt || item.title}
+                          width={900}
+                          height={1125}
+                        />
+                      ) : (
+                        <span className="ach__glyph" aria-hidden="true">
+                          <svg className="icon">
+                            <use href={`#i-${item.icon || 'star'}`} />
+                          </svg>
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="ach__body">
+                      {item.year || item.category ? (
+                        <p className="ach__meta">
+                          {item.year ? <span className="ach__year">{item.year}</span> : null}
+                          {item.category ? <span className="ach__cat">{item.category}</span> : null}
+                        </p>
+                      ) : null}
+                      <h3 className="ach__title">{item.title}</h3>
+                      {item.description ? <p className="ach__copy">{item.description}</p> : null}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </section>
+        ) : null}
+
         {/* --------------------------------------------------- visit */}
         <section className="section about-cta" id="visit" aria-labelledby="visit-title">
           <div className="wrap">
@@ -404,6 +500,20 @@ export default async function AboutPage() {
           </div>
         </section>
       </main>
+      <StructuredData
+        data={structuredGraph([
+          breadcrumbSchema([
+            { name: 'Home', path: '/' },
+            { name: 'About', path: '/about' }
+          ]),
+          webPageSchema({
+            path: '/about',
+            name: 'About GYMBOXX Reloaded',
+            description: ABOUT_DESCRIPTION,
+            type: 'AboutPage'
+          })
+        ])}
+      />
     </SiteShell>
   );
 }

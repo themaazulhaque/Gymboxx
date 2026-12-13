@@ -5,6 +5,8 @@ import OffersStrip from './OffersStrip';
 import MotionObserver from './MotionObserver';
 import Sprite from './Sprite';
 import Footer from './Footer';
+import InstallApp from './InstallApp';
+import PwaRegistrar from './PwaRegistrar';
 
 export const HOME_LINKS: NavLink[] = [
   { href: '/#home', label: 'Home', sectionId: 'home' },
@@ -26,6 +28,17 @@ export const ABOUT_LINKS: NavLink[] = [
   { href: '/#social', label: 'Social' },
   { href: '/#membership', label: 'Membership' },
   { href: '/about', label: 'About', active: true }
+];
+
+export const MEMBERSHIP_LINKS: NavLink[] = [
+  { href: '/', label: 'Home' },
+  { href: '/#about', label: 'Experience' },
+  { href: '/#trainers', label: 'Trainers' },
+  { href: '/#gallery', label: 'Gallery' },
+  { href: '/#reviews', label: 'Reviews' },
+  { href: '/#social', label: 'Social' },
+  { href: '/memberships', label: 'Membership', active: true },
+  { href: '/about', label: 'About' }
 ];
 
 /**
@@ -76,9 +89,15 @@ export default function SiteShell({
           email={content.site.email}
         />
         {children}
+
+        {/* One install CTA for the whole site, above the footer. */}
+        <InstallApp />
+
         <Footer content={content.site} />
       </div>
 
+      {/* One service worker registration for the whole site. */}
+      <PwaRegistrar />
       <MotionObserver />
     </>
   );

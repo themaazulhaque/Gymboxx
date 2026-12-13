@@ -736,17 +736,23 @@ body:has(.admin) {
   min-width: 0;
 }
 
+/* The upload trigger is a normal rectangular button. It used to be a
+   full-width 999px pill, which read as a stray circular control next to the
+   path field. Keeping it inline and left-aligned makes it look like a button
+   and leaves the preview row uncluttered. */
 .media-a__upload {
-  justify-self: stretch;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   position: relative;
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 10px 14px;
-  width: auto;
+  border-radius: 10px;
+  padding: 10px 16px;
+  width: fit-content;
   max-width: 100%;
-  min-width: min(12rem, 100%);
-  min-height: 44px;
+  min-height: 42px;
   white-space: normal;
   word-break: normal;
   overflow-wrap: normal;
@@ -757,13 +763,28 @@ body:has(.admin) {
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--bone);
+  background: rgba(240, 237, 228, 0.03);
   cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.media-a__upload::before {
+  content: "+";
+  font-size: 14px;
+  line-height: 1;
+  color: var(--lime);
 }
 
 .media-a__upload > span { display: block; }
 
 .media-a__upload:hover {
   border-color: var(--lime);
+  background: rgba(201, 242, 79, 0.08);
+}
+
+.media-a__upload:focus-within {
+  outline: 2px solid var(--lime);
+  outline-offset: 2px;
 }
 
 .media-a__upload input {
@@ -856,6 +877,27 @@ body:has(.admin) {
   font-size: 11px;
   color: var(--muted-dark);
 }
+
+.cell-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--line-dark);
+  color: var(--lime);
+}
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+.icon {
+  width: 1.15em;
+  height: 1.15em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+.cell-icon .icon { width: 20px; height: 20px; }
 
 .cell-clip {
   display: block;
@@ -1639,6 +1681,118 @@ body:has(.admin) {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
+  align-items: center;
+}
+
+/* Upload progress for the framing request. The bar mirrors the button label,
+   so the administrator can see a real transfer rather than a stuck button. */
+.cropper__progress {
+  flex-basis: 100%;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+.cropper__progress > span {
+  display: block;
+  height: 100%;
+  background: var(--lime);
+  transition: width 0.2s linear;
+}
+
+/* A label + range + reset cluster. Zoom is the same geometry as the crop
+   window, so the two never disagree about what is being kept. */
+.cropper__zoom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cropper__zoom span {
+  font-family: var(--mono, 'DM Mono', monospace);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted-dark);
+}
+
+.cropper__zoom button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--bone);
+  background: rgba(240, 237, 228, 0.03);
+}
+
+.cropper__zoom button:hover:not(:disabled) {
+  border-color: var(--lime);
+  color: var(--lime);
+}
+
+.cropper__zoom button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.cropper__zoom .cropper__reset {
+  width: auto;
+  padding: 0 10px;
+  font-family: var(--mono, 'DM Mono', monospace);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.cropper__zoom .input-a {
+  flex: 1;
+  min-width: 90px;
+}
+
+/* A live cover for a pasted external link. It sits inside the media-source
+   block so an administrator sees the thumbnail the card will use. */
+.media-link-preview {
+  position: relative;
+  justify-self: start;
+  width: min(340px, 100%);
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #061019;
+}
+
+.media-link-preview[data-source='instagram'] {
+  aspect-ratio: 9 / 16;
+  width: min(200px, 100%);
+}
+
+.media-link-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.media-link-preview__tag {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba(6, 16, 25, 0.78);
+  font-family: var(--mono, 'DM Mono', monospace);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--bone);
+}
+
+.media-link-preview__note {
+  font-size: 12px;
+  color: var(--muted-dark);
+  max-width: 50ch;
 }
 
 /* -------------------------------------------------------------------- login */
@@ -1900,4 +2054,126 @@ body:has(.admin) {
   .tiers-a__actions { justify-content: stretch; }
   .tiers-a__actions .btn-a { width: 100%; }
   .membership-actions .btn-a { width: 100%; }
+}/* ---------------------------------------------- real-time enquiry channel */
+
+/* The live/dot indicator and the sound switch, beside the account controls. */
+.alerts {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px 5px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+
+.alerts__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(240, 237, 228, 0.3);
+  transition: background 0.3s var(--ease), box-shadow 0.3s var(--ease);
+}
+.alerts__dot.is-live {
+  background: var(--lime);
+  box-shadow: 0 0 0 3px rgba(201, 242, 79, 0.18);
+}
+
+.alerts__label {
+  font-family: var(--mono, 'DM Mono', monospace);
+  font-size: 9.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted-dark);
+}
+
+.alerts__sound {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: none;
+  color: var(--muted-dark);
+  transition: color 0.3s var(--ease), border-color 0.3s var(--ease);
+}
+.alerts__sound .icon { width: 14px; height: 14px; }
+.alerts__sound:hover,
+.alerts__sound[aria-pressed='true'] {
+  color: var(--lime);
+  border-color: rgba(201, 242, 79, 0.4);
+}
+
+/* ----------------------------------------------------------- toast */
+
+.toast {
+  position: fixed;
+  right: clamp(12px, 2vw, 24px);
+  bottom: clamp(12px, 2vw, 24px);
+  z-index: 80;
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  width: min(100%, 360px);
+  padding: 16px 18px;
+  border: 1px solid rgba(201, 242, 79, 0.34);
+  border-radius: 14px;
+  background: var(--panel-solid, #0b1e2a);
+  box-shadow: 0 26px 60px rgba(3, 10, 15, 0.6);
+  animation: toast-in 0.4s var(--ease);
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+
+.toast__title {
+  margin: 0 0 4px;
+  font-family: var(--sans, 'Archivo', sans-serif);
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: -0.01em;
+  color: var(--lime);
+}
+.toast__text {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: rgba(240, 237, 228, 0.8);
+}
+
+.toast__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.toast__link {
+  padding: 8px 12px;
+  border: 1px solid var(--lime);
+  border-radius: 999px;
+  color: var(--lime);
+  font: 500 9.5px/1 var(--mono, 'DM Mono', monospace);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.toast__link:hover { background: var(--lime); color: var(--ink); }
+.toast__close {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: none;
+  color: var(--muted-dark);
+  font-size: 15px;
+  line-height: 1;
+}
+.toast__close:hover { border-color: var(--lime); color: var(--bone); }
+
+@media (prefers-reduced-motion: reduce) {
+  .toast { animation: none; }
 }

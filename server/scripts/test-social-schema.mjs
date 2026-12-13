@@ -1,8 +1,18 @@
 /* Exercises the social schema: valid media sources, rejected ones, and
    Instagram URL validation. No database is touched. */
-import { socialSchema, socialUpdateSchema } from '../src/validators/schemas.js';
+import { membershipSettingsSchema, socialSchema, socialUpdateSchema } from '../src/validators/schemas.js';
 
 const cases = [
+  {
+    label: 'social card creation without platform is rejected',
+    body: { mediaType: 'image', image: '/uploads/a.jpg' },
+    expectError: 'platform'
+  },
+  {
+    label: 'social card creation rejects an unknown platform',
+    body: { platform: 'tiktok', mediaType: 'image', image: '/uploads/a.jpg' },
+    expectError: 'platform'
+  },
   /* --- image --- */
   {
     label: 'image with a photograph',
@@ -131,12 +141,21 @@ for (const testCase of cases) {
 const updateCases = [
   {
     label: 'update to video without a cover is rejected too',
-    body: { mediaType: 'video', video: '/a.mp4' },
+    body: { mediaType: 'video', video: '/a.mp4', cover: '' },
     expectError: 'cover'
   },
   {
     label: 'partial update touching only the title is accepted',
     body: { title: 'New title' }
+  },
+  {
+    label: 'partial update touching only the platform is accepted',
+    body: { platform: 'youtube' }
+  },
+  {
+    label: 'partial update rejects an unknown platform',
+    body: { platform: 'tiktok' },
+    expectError: 'platform'
   },
   {
     label: 'partial update to a bad instagram URL is rejected',
@@ -147,6 +166,16 @@ const updateCases = [
     label: 'partial update to a bad youtube URL is rejected',
     body: { mediaType: 'youtube', url: 'https://vimeo.com/123' },
     expectError: 'url'
+  },
+  {
+    label: 'empty partial update is rejected',
+    body: {},
+    expectFailure: true
+  },
+  {
+    label: 'malformed partial update is rejected',
+    body: { title: 123 },
+    expectFailure: true
   }
 ];
 
@@ -157,11 +186,26 @@ for (const testCase of updateCases) {
   let verdict;
   if (testCase.expectError) {
     verdict = result.success ? 'FAIL — expected an error' : fields[testCase.expectError] ? 'PASS' : `FAIL — wrong field: ${JSON.stringify(fields)}`;
+  } else if (testCase.expectFailure) {
+    verdict = result.success ? 'FAIL — expected an error' : 'PASS';
   } else {
     verdict = result.success ? 'PASS' : `FAIL — unexpected error: ${JSON.stringify(fields)}`;
   }
   if (!verdict.startsWith('PASS')) failures += 1;
   console.log(`${verdict === 'PASS' ? '✓' : '✗'} ${testCase.label}${verdict.startsWith('PASS') ? '' : ` → ${verdict}`}`);
+}
+
+console.log('\n--- membership phone validation ---');
+for (const testCase of [
+  { label: 'valid international phone number', phone: '+91 (981) 123-4567', valid: true },
+  { label: 'empty phone is allowed', phone: '', valid: true },
+  { label: 'script markup is rejected as a phone number', phone: '</script><script>alert(1)</script>', valid: false },
+  { label: 'letters are rejected as a phone number', phone: 'call-me-please', valid: false }
+]) {
+  const result = membershipSettingsSchema.safeParse({ phone: testCase.phone });
+  const passed = result.success === testCase.valid;
+  if (!passed) failures += 1;
+  console.log(`${passed ? '✓' : '✗'} ${testCase.label}`);
 }
 
 console.log(`\n${failures ? `${failures} FAILURE(S)` : 'all schema checks passed'}`);
