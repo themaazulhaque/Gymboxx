@@ -63,6 +63,35 @@ router.get('/site', async (_req, res, next) => {
       about: { ...SITE_CONTENT_DEFAULTS.about, ...(stored.about || {}) }
     };
 
+    /* Repair two legacy production values only. These updates are
+       path-scoped and never touch phones, WhatsApp, or any other section.
+       Stored custom founder copy is preserved unless a field is empty. */
+    if (copy.site.address === 'Kalindi Kunj Rd, Jamia Nagar, Block A, Jamia Nagar, Okhla, New Delhi, Delhi 110025') {
+      copy.site.address = SITE_CONTENT_DEFAULTS.site.address;
+      copy.site.mapUrl = SITE_CONTENT_DEFAULTS.site.mapUrl;
+      await SiteContent.findOneAndUpdate(
+        { key: 'main', 'data.site.address': 'Kalindi Kunj Rd, Jamia Nagar, Block A, Jamia Nagar, Okhla, New Delhi, Delhi 110025' },
+        { $set: { 'data.site.address': copy.site.address, 'data.site.mapUrl': copy.site.mapUrl } }
+      );
+    }
+
+    const founderFields = [
+      ['founderLabel', '03 — Founder'],
+      ['founderQuote', ['The floor should', 'ask something of', 'you.']],
+      ['founderRole', 'Founder & head coach'],
+      ['founderMessage1', 'The room should be honest. Good kit, enough space, no theatre — and a coaching team that would rather fix your setup than sell you a shortcut.'],
+      ['founderVision', 'A training culture in Okhla that takes the quiet work seriously: stronger beginners, patient lifters, and a floor people return to because the standard holds.']
+    ];
+    for (const [field, value] of founderFields) {
+      if (!copy.about[field] || (Array.isArray(copy.about[field]) && copy.about[field].length === 0)) {
+        copy.about[field] = value;
+        await SiteContent.findOneAndUpdate(
+          { key: 'main', $or: [{ [`data.about.${field}`]: { $exists: false } }, { [`data.about.${field}`]: '' }, { [`data.about.${field}`]: [] }] },
+          { $set: { [`data.about.${field}`]: value } }
+        );
+      }
+    }
+
     res.json({
       ok: true,
       content: copy,

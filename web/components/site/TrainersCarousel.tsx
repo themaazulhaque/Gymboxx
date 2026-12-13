@@ -65,15 +65,15 @@ export default function TrainersCarousel({
     return () => io.disconnect();
   }, []);
 
-  /* One interval, restarted by every slide change. `index` is a dependency on
-     purpose: a manual click restarts the countdown from a full interval, so
-     autoplay never fires on top of the slide the visitor just chose, and the
-     cleanup clears the outgoing timer first — the two can never overlap. */
+  /* One stable interval until pause or visibility changes. `index` is updated
+     by the interval itself, while manual navigation keeps the existing timer
+     cadence. Cleanup clears the outgoing timer first.
+
+     A reduced-motion visitor still gets the autoplay: what they asked for is
+     no *animation*, and the swap effect above already drops the cross-fade to
+     an instant change for them, so the slide changes without any movement. */
   useEffect(() => {
     if (count < 2 || autoPaused || !inView) return;
-    /* Reduced motion: the visitor asked for less movement, so the carousel
-       only moves when they move it. Manual navigation is untouched. */
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
     autoTimer.current = window.setInterval(() => {
       setDirection('next');
@@ -84,13 +84,24 @@ export default function TrainersCarousel({
       window.clearInterval(autoTimer.current);
       autoTimer.current = undefined;
     };
-  }, [count, index, autoPaused, inView]);
+  }, [count, autoPaused, inView]);
 
-  /* Reading the carousel pauses it: holding the pointer over the stage or the
-     thumbnail rail holds the current slide, and moving away resumes. A tap on
-     touch behaves the same way through pointer events. */
-  const pauseAuto = () => setAutoPaused(true);
-  const resumeAuto = () => setAutoPaused(false);
+  /* Hover pause. `pointerenter` also fires when the page scrolls a stationary
+     cursor underneath an element, which used to latch the pause permanently
+     under a reader's still mouse and stop the carousel for good. Waiting for a
+     pointer that has actually *moved* onto the carousel keeps the pause for a
+     real hover while letting the carousel run under a cursor that never moved.
+     Leaving always resumes, so nothing stays stuck. */
+  const movedRef = useRef(false);
+  const pauseAuto = () => {
+    if (movedRef.current) return;
+    movedRef.current = true;
+    setAutoPaused(true);
+  };
+  const resumeAuto = () => {
+    movedRef.current = false;
+    setAutoPaused(false);
+  };
 
   if (!count || !current) return null;
 
@@ -142,7 +153,7 @@ export default function TrainersCarousel({
 
   return (
     <>
-      <div className="trainers__stage" ref={stageRef} data-dir={direction} role="group" aria-roledescription="carousel" aria-label="Trainer profiles" onKeyDown={onKeyDown} onPointerEnter={pauseAuto} onPointerLeave={resumeAuto} tabIndex={0}>
+      <div className="trainers__stage" ref={stageRef} data-dir={direction} role="group" aria-roledescription="carousel" aria-label="Trainer profiles" onKeyDown={onKeyDown} onPointerMove={pauseAuto} onPointerLeave={resumeAuto} tabIndex={0}>
         <div className="trainers__visual">
           <span className="trainers__ghost" aria-hidden="true">
             {pad(index + 1)}
@@ -215,7 +226,7 @@ export default function TrainersCarousel({
         </div>
       </div>
 
-      <div className="trainers__rail" onPointerEnter={pauseAuto} onPointerLeave={resumeAuto}>
+      <div className="trainers__rail" onPointerMove={pauseAuto} onPointerLeave={resumeAuto}>
         <div className="trainers__thumbs" role="group" aria-label="Choose a trainer">
           {trainers.map((trainer, i) => (
             <button
