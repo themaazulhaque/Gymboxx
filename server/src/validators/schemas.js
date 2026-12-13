@@ -15,6 +15,10 @@ const email = z
   .regex(/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/, 'Enter a valid email address');
 
 const objectId = z.string().regex(/^[a-f\d]{24}$/i, 'Invalid id');
+
+/* A query string cannot distinguish "absent" from "empty": a cleared filter
+   arrives as `''`. Treat that as omitted so an empty filter never fails. */
+const blankToUndefined = value => (value === '' ? undefined : value);
 const pushEndpointSchema = z
   .string()
   .trim()
@@ -516,11 +520,16 @@ export const idParamSchema = z.object({
 export const listQuerySchema = z.object({
   query: z
     .object({
-      status: z.string().optional(),
-      search: z.string().trim().max(120).optional(),
-      platform: z.enum(['instagram', 'youtube']).optional(),
-      page: z.coerce.number().int().min(1).optional(),
-      limit: z.coerce.number().int().min(1).max(100).optional()
+      status: z.preprocess(blankToUndefined, z.string().optional()),
+      search: z.preprocess(blankToUndefined, z.string().trim().max(120).optional()),
+      platform: z.preprocess(blankToUndefined, z.enum(['instagram', 'youtube']).optional()),
+      page: z.preprocess(blankToUndefined, z.coerce.number().int().min(1).optional()),
+      /* The list route clamps to 200; accept that ceiling instead of rejecting
+         a larger request with 422. */
+      limit: z.preprocess(
+        blankToUndefined,
+        z.coerce.number().int().min(1).transform(value => Math.min(200, value)).optional()
+      )
     })
     .optional()
 });

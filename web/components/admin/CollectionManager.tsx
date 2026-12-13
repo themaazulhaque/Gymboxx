@@ -124,8 +124,8 @@ export default function CollectionManager({
     setState('loading');
     setError('');
     try {
-      /* 100 is the maximum the list endpoint accepts — anything larger is
-           rejected with 422 "Invalid filters". */
+      /* The panel asks for one page of 100; the endpoint clamps anything
+           larger to its own upper bound. */
       const endpoint = `/api/admin/${collection}?limit=100`;
       const res = await fetch(endpoint, { headers: { Accept: 'application/json' } });
       const data = await res.json();
