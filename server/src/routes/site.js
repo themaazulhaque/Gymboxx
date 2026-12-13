@@ -75,6 +75,14 @@ router.get('/site', async (_req, res, next) => {
       );
     }
 
+    if (!copy.site.whatsapp) {
+      copy.site.whatsapp = SITE_CONTENT_DEFAULTS.site.whatsapp;
+      await SiteContent.findOneAndUpdate(
+        { key: 'main', $or: [{ 'data.site.whatsapp': { $exists: false } }, { 'data.site.whatsapp': '' }] },
+        { $set: { 'data.site.whatsapp': copy.site.whatsapp } }
+      );
+    }
+
     const founderFields = [
       ['founderLabel', '03 — Founder'],
       ['founderQuote', ['The floor should', 'ask something of', 'you.']],

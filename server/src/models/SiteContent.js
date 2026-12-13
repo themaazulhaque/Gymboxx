@@ -27,15 +27,15 @@ const DEFAULTS = {
     address: 'K69, Thokar No. 5, Abul Fazal Enclave, Jamia Nagar — Landmark: Rohan Suzuki',
     /* Every phone line the gym answers on. `phone` below is the first entry,
        kept so the membership CTA's `tel:` link keeps working unchanged. */
-    phones: [],
+    phones: ['9811233771', '9811233772'],
     hours: '',
     hoursNote: '',
     mapUrl: 'https://maps.app.goo.gl/Gq7KEd1kEbCuobm66?g_st=iw',
     footerNote: '',
     /* Contact channels used by the WhatsApp CTA. Empty until the gym fills
        them in, so the site never publishes a number it was not given. */
-    whatsapp: '',
-    phone: ''
+    whatsapp: '9911552627',
+    phone: '9811233771'
   },
   hero: {
     eyebrow: 'GYMBOXX Reloaded',
