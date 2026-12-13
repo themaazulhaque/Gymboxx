@@ -84,7 +84,7 @@ router.post('/setup', authLimiter, validate(setupSchema), async (req, res, next)
 router.post('/login', authLimiter, validate(loginSchema), async (req, res, next) => {
   try {
     const { email, password } = req.valid.body;
-    const user = await User.findOne({ email }).select('+passwordHash');
+    const user = await User.findOne({ email }).select('+passwordHash +tokenVersion');
 
     const ok = user && user.active && (await user.verifyPassword(password));
     if (!ok) {
@@ -144,7 +144,7 @@ router.post('/logout', async (req, res, next) => {
 router.post('/change-password', requireAuth, authLimiter, validate(changePasswordSchema), async (req, res, next) => {
   try {
     const { currentPassword, newPassword } = req.valid.body;
-    const user = await User.findById(req.user._id).select('+passwordHash');
+    const user = await User.findById(req.user._id).select('+passwordHash +tokenVersion');
     if (!user) throw new HttpError(404, 'Account not found');
 
     const ok = await user.verifyPassword(currentPassword);
