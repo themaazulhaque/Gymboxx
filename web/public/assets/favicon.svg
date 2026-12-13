@@ -1,5 +1,105 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#07141d"/>
-  <path d="M14 18h10l8 11 8-11h10L36 36l14 12H40l-8-8-8 8H14l14-12L14 18Z" fill="#c9f24f"/>
-  <circle cx="32" cy="52" r="2.2" fill="#f0ede4"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    
+    <linearGradient id="platLight" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="50%" stop-color="#D6DBE0" />
+      <stop offset="100%" stop-color="#949CA6" />
+    </linearGradient>
+
+    <linearGradient id="slateTone" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#8A939E" />
+      <stop offset="55%" stop-color="#5B636E" />
+      <stop offset="100%" stop-color="#383E46" />
+    </linearGradient>
+
+    <linearGradient id="graphiteDark" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#434952" />
+      <stop offset="55%" stop-color="#25292F" />
+      <stop offset="100%" stop-color="#111316" />
+    </linearGradient>
+
+    <linearGradient id="rimSilver" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F0F2F5" />
+      <stop offset="50%" stop-color="#A8B0BA" />
+      <stop offset="100%" stop-color="#626973" />
+    </linearGradient>
+
+    <radialGradient id="discGrad" cx="45%" cy="40%" r="55%">
+      <stop offset="0%" stop-color="#7B838E" />
+      <stop offset="45%" stop-color="#3E444C" />
+      <stop offset="85%" stop-color="#1D2025" />
+      <stop offset="100%" stop-color="#0E1013" />
+    </radialGradient>
+  </defs>
+
+  
+  <path d="M 218 52 C 242 36, 286 36, 315 50 C 330 46, 344 54, 336 74 C 332 84, 326 92, 322 100 L 434 142 C 428 242, 412 318, 378 378 C 344 434, 294 468, 256 488 C 218 468, 168 434, 134 378 C 122 356, 114 334, 108 312 C 80 302, 68 274, 80 248 C 72 222, 84 192, 106 180 L 78 142 L 194 98 C 194 76, 204 60, 218 52 Z" fill="#111316" stroke="#F2F4F7" stroke-width="7" stroke-linejoin="round" />
+
+  
+  <path d="M 92 150 L 256 90 L 420 150 C 414 248, 396 318, 364 372 C 332 424, 288 456, 256 474 C 224 456, 180 424, 148 372 C 116 318, 98 248, 92 150 Z" fill="none" stroke="url(#rimSilver)" stroke-width="9" stroke-linejoin="round" />
+
+  
+  <path d="M 106 158 L 256 104 L 406 158 C 400 246, 384 310, 354 360 C 324 408, 284 438, 256 456 C 228 438, 188 408, 158 360 C 128 310, 112 246, 106 158 Z" fill="#15181C" stroke="#464D57" stroke-width="3" />
+
+  
+  <g stroke="#0F1114" stroke-width="5" stroke-linejoin="round">
+    <path d="M 332 192 C 362 194, 388 214, 392 242 C 395 264, 384 282, 368 290 C 354 276, 342 252, 332 192 Z" fill="url(#platLight)" />
+    <path d="M 384 268 C 402 282, 404 312, 386 334 C 372 350, 354 356, 342 350 L 354 304 Z" fill="url(#slateTone)" />
+  </g>
+
+  
+  <path d="M 206 176 C 232 196, 278 198, 304 176 L 336 190 C 344 228, 348 268, 342 308 L 222 332 C 202 288, 196 232, 206 176 Z" fill="url(#graphiteDark)" stroke="#0F1114" stroke-width="6" stroke-linejoin="round" />
+  <path d="M 218 186 C 242 206, 276 206, 298 186" fill="none" stroke="#8A939E" stroke-width="4" stroke-linecap="round" />
+  <path d="M 248 232 C 268 238, 294 236, 314 226" fill="none" stroke="#5B636E" stroke-width="4" stroke-linecap="round" />
+
+  
+  <path d="M 182 178 C 198 164, 214 148, 222 126 L 284 138 L 304 176 C 278 198, 232 196, 206 176 Z" fill="url(#platLight)" stroke="#0F1114" stroke-width="5" stroke-linejoin="round" />
+  <path d="M 224 146 C 234 164, 248 176, 266 182" fill="none" stroke="#626973" stroke-width="4" stroke-linecap="round" />
+
+  
+  <g stroke="#0F1114" stroke-width="5" stroke-linejoin="round">
+    <path d="M 226 84 L 298 84 L 306 122 L 288 158 L 236 154 L 222 118 Z" fill="url(#platLight)" />
+    <ellipse cx="222" cy="112" rx="8" ry="13" fill="url(#slateTone)" />
+
+    
+    <path d="M 216 106 C 208 78, 226 52, 264 52 C 292 52, 314 60, 326 54 C 322 72, 312 84, 300 88 C 282 82, 262 80, 244 84 L 232 104 Z" fill="url(#slateTone)" />
+    <path d="M 236 66 C 260 60, 286 62, 308 64" fill="none" stroke="#E5E9EE" stroke-width="3" stroke-linecap="round" />
+
+    
+    <path d="M 226 116 C 232 132, 244 138, 258 136 C 272 132, 292 132, 304 140 C 304 162, 290 176, 270 176 C 246 176, 228 158, 224 134 Z" fill="url(#graphiteDark)" />
+    
+    
+    <path d="M 254 98 L 278 104 L 298 98" fill="none" stroke="#0F1114" stroke-width="5" stroke-linecap="round" />
+    <circle cx="268" cy="107" r="2.5" fill="#0F1114" stroke="none" />
+    <circle cx="290" cy="106" r="2.5" fill="#0F1114" stroke="none" />
+  </g>
+
+  
+  <g stroke="#0F1114" stroke-width="5" stroke-linejoin="round">
+    <path d="M 142 184 C 122 192, 114 214, 124 234 L 154 224 Z" fill="url(#slateTone)" />
+    <path d="M 148 176 C 174 166, 206 174, 214 204 C 220 228, 204 248, 178 248 C 154 248, 138 228, 140 202 Z" fill="url(#platLight)" />
+    <path d="M 162 186 C 176 198, 184 216, 184 236" fill="none" stroke="#7B838E" stroke-width="3.5" stroke-linecap="round" />
+
+    <path d="M 116 226 C 96 244, 96 276, 116 296 L 146 282 L 142 238 Z" fill="url(#slateTone)" />
+    <path d="M 136 238 C 158 226, 192 234, 204 258 C 212 274, 202 292, 182 296 C 156 300, 134 282, 132 258 Z" fill="url(#platLight)" />
+    
+    <path d="M 116 294 C 112 324, 134 348, 168 348 C 204 348, 236 332, 258 312 L 242 284 C 216 298, 188 302, 164 294 Z" fill="url(#platLight)" />
+    <path d="M 142 324 C 172 328, 204 322, 232 306" fill="none" stroke="#626973" stroke-width="4" stroke-linecap="round" />
+  </g>
+
+  
+  <g transform="translate(310, 305) rotate(-32)">
+    <ellipse cx="0" cy="48" rx="68" ry="44" fill="url(#graphiteDark)" stroke="#0F1114" stroke-width="5" />
+    <ellipse cx="0" cy="34" rx="74" ry="48" fill="url(#slateTone)" stroke="#0F1114" stroke-width="5" />
+    <ellipse cx="0" cy="20" rx="78" ry="50" fill="url(#graphiteDark)" stroke="#0F1114" stroke-width="5" />
+    
+    <ellipse cx="0" cy="0" rx="82" ry="54" fill="url(#discGrad)" stroke="#0F1114" stroke-width="6" />
+    <ellipse cx="0" cy="0" rx="72" ry="46" fill="none" stroke="#C5CDD6" stroke-width="3.5" />
+    <ellipse cx="0" cy="0" rx="54" ry="34" fill="none" stroke="#7B838E" stroke-width="2.5" />
+    <ellipse cx="0" cy="0" rx="34" ry="21" fill="#181B20" stroke="#A8B0BA" stroke-width="3" />
+    
+    <ellipse cx="0" cy="0" rx="16" ry="10" fill="url(#platLight)" stroke="#0F1114" stroke-width="3" />
+    <ellipse cx="0" cy="0" rx="6" ry="3.5" fill="#25292F" />
+  </g>
 </svg>

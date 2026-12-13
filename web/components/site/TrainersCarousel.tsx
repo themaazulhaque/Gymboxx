@@ -6,6 +6,10 @@ import SmartImage from './SmartImage';
 
 const pad = (value: number) => String(value).padStart(2, '0');
 
+/* Autoplay cadence: inside the 3–4s range, and comfortably longer than the
+   0.9s plate transition, so a slide always settles before the next one. */
+const AUTOPLAY_MS = 3500;
+
 /**
  * The trainer carousel.
  *
@@ -40,6 +44,53 @@ export default function TrainersCarousel({
     );
     return () => window.clearTimeout(timer.current);
   }, [index, count]);
+
+  /* ------------------------------------------------------------- autoplay */
+
+  const autoTimer = useRef<number | undefined>(undefined);
+  const [autoPaused, setAutoPaused] = useState(false);
+  const [inView, setInView] = useState(true);
+
+  /* Autoplay only while the carousel is actually on screen. Without an
+     IntersectionObserver there is nothing to observe with, so it simply
+     runs. */
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el || !('IntersectionObserver' in window)) return;
+    const io = new IntersectionObserver(
+      entries => entries.forEach(entry => setInView(entry.isIntersecting)),
+      { threshold: 0.25 }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  /* One interval, restarted by every slide change. `index` is a dependency on
+     purpose: a manual click restarts the countdown from a full interval, so
+     autoplay never fires on top of the slide the visitor just chose, and the
+     cleanup clears the outgoing timer first — the two can never overlap. */
+  useEffect(() => {
+    if (count < 2 || autoPaused || !inView) return;
+    /* Reduced motion: the visitor asked for less movement, so the carousel
+       only moves when they move it. Manual navigation is untouched. */
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    autoTimer.current = window.setInterval(() => {
+      setDirection('next');
+      setIndex(i => (i + 1) % count);
+    }, AUTOPLAY_MS);
+
+    return () => {
+      window.clearInterval(autoTimer.current);
+      autoTimer.current = undefined;
+    };
+  }, [count, index, autoPaused, inView]);
+
+  /* Reading the carousel pauses it: holding the pointer over the stage or the
+     thumbnail rail holds the current slide, and moving away resumes. A tap on
+     touch behaves the same way through pointer events. */
+  const pauseAuto = () => setAutoPaused(true);
+  const resumeAuto = () => setAutoPaused(false);
 
   if (!count || !current) return null;
 
@@ -91,7 +142,7 @@ export default function TrainersCarousel({
 
   return (
     <>
-      <div className="trainers__stage" ref={stageRef} data-dir={direction} role="group" aria-roledescription="carousel" aria-label="Trainer profiles" onKeyDown={onKeyDown} tabIndex={0}>
+      <div className="trainers__stage" ref={stageRef} data-dir={direction} role="group" aria-roledescription="carousel" aria-label="Trainer profiles" onKeyDown={onKeyDown} onPointerEnter={pauseAuto} onPointerLeave={resumeAuto} tabIndex={0}>
         <div className="trainers__visual">
           <span className="trainers__ghost" aria-hidden="true">
             {pad(index + 1)}
@@ -164,7 +215,7 @@ export default function TrainersCarousel({
         </div>
       </div>
 
-      <div className="trainers__rail">
+      <div className="trainers__rail" onPointerEnter={pauseAuto} onPointerLeave={resumeAuto}>
         <div className="trainers__thumbs" role="group" aria-label="Choose a trainer">
           {trainers.map((trainer, i) => (
             <button

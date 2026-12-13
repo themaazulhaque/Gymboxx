@@ -47,11 +47,12 @@ export default function MotionObserver() {
         parallaxEls.forEach(el => {
           const rect = el.getBoundingClientRect();
           if (rect.bottom < -80 || rect.top > vh + 80) return;
-          const img = el.querySelector('img');
-          if (!img) return;
+          /* A frame may hold a still or a founder clip; both drift alike. */
+          const media = el.querySelector<HTMLImageElement | HTMLVideoElement>('img, video');
+          if (!media) return;
           const progress = (vh / 2 - (rect.top + rect.height / 2)) / vh;
           const offset = Math.max(-13, Math.min(13, progress * 26));
-          img.style.setProperty('--py', `${offset.toFixed(2)}px`);
+          media.style.setProperty('--py', `${offset.toFixed(2)}px`);
         });
         raf = 0;
       };

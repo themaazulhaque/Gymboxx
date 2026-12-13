@@ -288,11 +288,19 @@ export default async function AboutPage() {
               <div className="founder__grid">
                 <figure className="founder__media" data-reveal>
                   <div className="media" data-parallax>
-                    <SmartImage
-                      src={founderImageSrc}
-                      alt={founderName || 'The founder of GYMBOXX Reloaded'}
-                      width={1200}
-                      height={1800}
+                    {/* The founder clip. Silent, looping, no controls — the
+                        frame the section has always carried, now moving. The
+                        photograph it replaced stays as the poster. */}
+                    <video
+                      className="founder-video"
+                      src="/assets/video/founder-about.mp4"
+                      poster={founderImageSrc}
+                      aria-label={founderName || 'The founder of GYMBOXX Reloaded'}
+                      muted
+                      loop
+                      playsInline
+                      autoPlay
+                      preload="metadata"
                     />
                   </div>
                   {text('founderCaption') ? (

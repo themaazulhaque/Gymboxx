@@ -24,13 +24,13 @@ const DEFAULTS = {
     instagram: '',
     instagramHandle: '',
     youtube: '',
-    address: '',
+    address: 'K69, Thokar No. 5, Abul Fazal Enclave, Jamia Nagar — Landmark: Rohan Suzuki',
     /* Every phone line the gym answers on. `phone` below is the first entry,
        kept so the membership CTA's `tel:` link keeps working unchanged. */
     phones: [],
     hours: '',
     hoursNote: '',
-    mapUrl: 'https://www.google.com/maps/search/?api=1&query=Okhla%2C%20New%20Delhi',
+    mapUrl: 'https://maps.app.goo.gl/Gq7KEd1kEbCuobm66?g_st=iw',
     footerNote: '',
     /* Contact channels used by the WhatsApp CTA. Empty until the gym fills
        them in, so the site never publishes a number it was not given. */

@@ -651,3 +651,39 @@
   .quote__sent-actions { flex-direction: column; align-items: stretch; }
   .quote__sent-actions .btn { justify-content: center; }
 }
+
+/* ==========================================================================
+    5. FOUNDER VIDEOS
+    --------------------------------------------------------------------------
+    The two founder clips sit inside the existing `.media` frame, in the same
+    box, at the same aspect ratio, with the same border radius and parallax as
+    the stills they replaced. `main.css` owns the frame; what is added here is
+    only how a `<video>` fills it — nothing about the layout is restated.
+    ========================================================================== */
+
+/* Fill the frame exactly as `.media img` does, so the container's dimensions,
+   aspect ratio, position and radius are untouched. */
+.media video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* The same resting scale and scroll drift the image had, so the frame reads
+     identically. `--py` is set by MotionObserver on `[data-parallax]`. */
+  transform: scale(1.035) translate3d(0, var(--py, 0px), 0);
+  transition: transform 0.8s var(--ease);
+  will-change: transform;
+}
+
+/* The About founder frame carries the same tone the still did. */
+.founder__media .media video {
+  filter: grayscale(0.24) contrast(1.06);
+}
+
+/* Reduced motion: the drift is off for video exactly as it is for a still
+   (main.css already does this for `.media img`). */
+@media (prefers-reduced-motion: reduce) {
+  .media video {
+    transform: none;
+  }
+}

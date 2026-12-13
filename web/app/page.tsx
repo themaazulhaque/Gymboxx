@@ -93,11 +93,20 @@ export default async function HomePage() {
                 </div>
 
                 <MediaFigure number="01" label="Ahsan Khan" delay={2}>
-                  <SmartImage
-                    src="/assets/img/intro-frame.jpg"
-                    alt="Film still from the GYMBOXX Reloaded hero film: an athlete in a blue shirt holds a dumbbell in a low push-up position."
-                    width={480}
-                    height={576}
+                  {/* The founder clip. It is silent, loops and shows no
+                      controls: it is the frame the section has always carried,
+                      now moving. The still it replaced stays as the poster, so
+                      the first paint is unchanged. */}
+                  <video
+                    className="founder-video"
+                    src="/assets/video/founder_video.mp4"
+                    poster="/assets/img/intro-frame.jpg"
+                    aria-label="Ahsan Khan, founder of GYMBOXX Reloaded, on the gym floor"
+                    muted
+                    loop
+                    playsInline
+                    autoPlay
+                    preload="metadata"
                   />
                 </MediaFigure>
               </div>

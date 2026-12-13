@@ -23,7 +23,7 @@ the site content.
 | Name | GYMBOXX Reloaded |
 | Tagline | Gym in Okhla, New Delhi |
 | Location | Okhla, New Delhi |
-| Address | Kalindi Kunj Rd, Jamia Nagar, Block A, Jamia Nagar, Okhla, New Delhi, Delhi 110025 |
+| Address | K69, Thokar No. 5, Abul Fazal Enclave, Jamia Nagar — Landmark: Rohan Suzuki |
 | Phone | 9811233771, 9811233772 |
 | WhatsApp | 9911552627 |
 | Services named on site | Strength, free weights, functional training, cardio, personal training |
