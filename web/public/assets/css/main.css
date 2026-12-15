@@ -415,7 +415,28 @@ main:focus { outline: none; }
   will-change: transform;
 }
 
-.brand { display: inline-flex; flex-direction: column; gap: 4px; justify-self: start; }
+/* The brand lockup: emblem, then the existing GYMBOXX wordmark.
+   The emblem is a transparent square SVG, so `object-fit: contain` and a
+   fixed square box keep it undistorted at every size — the wordmark beside it
+   is untouched, including its own sizes and the stuck-state colour switch. */
+.brand {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: clamp(9px, 1vw, 13px);
+  justify-self: start;
+}
+.brand__mark {
+  display: block;
+  flex: none;
+  width: clamp(26px, 2.4vw, 38px);
+  height: clamp(26px, 2.4vw, 38px);
+  object-fit: contain;
+  /* The emblem is a dark shield with a light rim; on the dark nav it reads as
+     drawn, so no filter is applied. */
+  transition: width 0.35s var(--ease), height 0.35s var(--ease);
+}
+.brand__text { display: inline-flex; flex-direction: column; gap: 4px; min-width: 0; }
 .brand__name {
   font-family: var(--sans);
   font-weight: 750;
@@ -1786,6 +1807,22 @@ main:focus { outline: none; }
   padding-top: 34px;
   border-top: 1px solid var(--line-dark);
 }
+/* Emblem first, then the GYMBOXX wordmark — the same lockup order as the nav.
+   The wordmark keeps its own clamp sizes; only the lockup becomes a row, and
+   the emblem is a square box with `object-fit: contain` so it never stretches. */
+.footer__brand-link {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: clamp(12px, 1.6vw, 22px);
+}
+.footer__mark {
+  display: block;
+  flex: none;
+  width: clamp(34px, 4.4vw, 58px);
+  height: clamp(34px, 4.4vw, 58px);
+  object-fit: contain;
+}
 .footer__wordmark {
   display: block;
   font-family: var(--sans);
@@ -2200,6 +2237,11 @@ main:focus { outline: none; }
   .social__links { padding-top: 16px; }
   .footer__top { grid-template-columns: 1fr; }
   .footer__brand { grid-column: auto; }
+  /* Below ~400px the wordmark and the emblem share too little room to sit on
+     one line, so the emblem leads and the wordmark wraps under it rather than
+     pushing the footer wider than the viewport. */
+  .footer__brand-link { flex-wrap: wrap; row-gap: 10px; }
+  .footer__brand p { max-width: 34ch; }
   .join__details > div { grid-template-columns: 64px 1fr; }
   .join__stamp { display: none; }
   .section { padding-block: 58px; }
@@ -3802,9 +3844,18 @@ main:focus { outline: none; }
 }
 
 /* Desktop has hover-play, so the extra button only clutters the card there.
-   Touch and keyboard-only contexts keep the explicit, labelled control. */
+    Touch and keyboard-only contexts keep the explicit, labelled control. */
 @media (hover: hover) and (pointer: fine) {
   .vcard__media .preview-btn { display: none; }
+}
+
+/* The other half of the same rule. Without it, a touch device saw BOTH the
+   centred decorative circle and the labelled button — two play buttons on one
+   video. Only `.vcard > .vcard__play` is suppressed: the YouTube cover's own
+   badge lives inside `.vcard__ytcover` and stays, because there the button is
+   the only control. */
+@media (hover: none), (pointer: coarse) {
+  .vcard > .vcard__play { display: none; }
 }
 
 /* ============================================================ ABOUT PAGE */

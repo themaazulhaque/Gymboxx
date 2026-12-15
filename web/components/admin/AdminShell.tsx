@@ -73,6 +73,20 @@ export default function AdminShell({ children }: { children: ReactNode }) {
     setMenuOpen(false);
   }, [pathname]);
 
+  /* The mobile drawer is a modal surface: Escape closes it, exactly as it does
+     the panel's dialogs. Desktop never opens it, so this is inert there. */
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
+
   const signOut = async () => {
     try {
       await session.logout();
@@ -142,10 +156,25 @@ export default function AdminShell({ children }: { children: ReactNode }) {
       </header>
 
       <div className="admin__body">
+        {/* The scrim only exists on the narrow layouts where the rail becomes a
+            drawer; it is inert markup on desktop, where the rail is always
+            visible and this element is display:none. */}
+        <button
+          className="admin__scrim"
+          type="button"
+          tabIndex={-1}
+          aria-hidden="true"
+          onClick={() => setMenuOpen(false)}
+        />
         <nav
           className={`admin__nav${menuOpen ? ' is-open' : ''}`}
           id="admin-nav"
           aria-label="Admin sections"
+          /* A press on the rail's own empty space — the padding below the
+             links, not a link itself — is a backdrop press: close. */
+          onClick={event => {
+            if (event.target === event.currentTarget) setMenuOpen(false);
+          }}
         >
           <ul>
             {NAV.map(item => {

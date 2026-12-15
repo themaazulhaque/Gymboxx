@@ -244,9 +244,39 @@ function YouTubeMedia({ item, url }: { item: SocialPost; url: string }) {
   );
 }
 
+/**
+ * True on a fine pointer, where hover drives the card.
+ *
+ * The two play affordances on a video card are alternatives, not a pair: the
+ * centred circle is the hover cue, and `.vcard__preview` is the labelled
+ * control that touch and keyboard use. Rendering both at once is what put two
+ * play buttons on a phone, so the decorative one is only mounted where hover
+ * actually works.
+ *
+ * The media query is read in an effect, not during render, so the server markup
+ * and the first client render are identical — the same convention this file
+ * already uses for the hover handlers. The stylesheet keeps the pair exclusive
+ * in the meantime, so no control is ever visible twice, even before the effect
+ * settles.
+ */
+function useFinePointer(): boolean {
+  const [fine, setFine] = useState(true);
+
+  useEffect(() => {
+    const query = window.matchMedia('(hover: hover) and (pointer: fine)');
+    const sync = () => setFine(query.matches);
+    sync();
+    query.addEventListener?.('change', sync);
+    return () => query.removeEventListener?.('change', sync);
+  }, []);
+
+  return fine;
+}
+
 function SocialCard({ item }: { item: SocialPost }) {
   const platform = item.platform;
   const media = mediaOf(item);
+  const finePointer = useFinePointer();
 
   /* A card is interactive only when it holds playable media. An image is not a
      control; an Instagram reel's cover links to the reel on Instagram; a
@@ -304,7 +334,10 @@ function SocialCard({ item }: { item: SocialPost }) {
         <span className="vcard__reel-logo" aria-hidden="true">
           <InstagramLogo />
         </span>
-      ) : hasVideo ? (
+      ) : hasVideo && finePointer ? (
+        /* Hover-only cue: on touch the labelled `.vcard__preview` button that
+           `HoverVideo` renders is the single play control, so mounting this one
+           too would show two. */
         <span className="vcard__play" aria-hidden="true">
           <svg className="icon">
             <use href="#i-play" />

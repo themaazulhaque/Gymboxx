@@ -263,10 +263,24 @@ export default function SiteHeader({
       <header className={`site-header${stuck ? ' is-stuck' : ''}`} data-header>
         <div className="nav">
           <a className="brand" href={brandHref} aria-label="GYMBOXX Reloaded — home">
-            <span className="brand__name">
-              GYMBO<span className="brand__x">XX</span>
+            {/* The shield emblem, supplied in the project root as `gemini-svg.svg`
+                (512×512, transparent). It is byte-identical to the shared emblem
+                already published with the site, so it is referenced here rather
+                than copied: one asset, one cache entry, no duplicate file. */}
+            <img
+              className="brand__mark"
+              src="/assets/img/gymboxx-emblem.svg"
+              alt=""
+              width={38}
+              height={38}
+              decoding="async"
+            />
+            <span className="brand__text">
+              <span className="brand__name">
+                GYMBO<span className="brand__x">XX</span>
+              </span>
+              <span className="brand__sub">{brandSub}</span>
             </span>
-            <span className="brand__sub">{brandSub}</span>
           </a>
 
           <nav className="nav__links" aria-label="Primary">

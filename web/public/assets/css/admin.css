@@ -23,6 +23,23 @@ body:has(.admin) {
   overflow-x: clip;
 }
 
+/* The public shell sets `overflow-wrap: anywhere`, which breaks long words
+   like a sign-in email mid-token. Panel headings and prose read better
+   breaking at word boundaries, and only falling back to a hard break when a
+   single word genuinely cannot fit. */
+.admin .page-head__title,
+.admin .page-head__lede,
+.admin .panel__head h2,
+.admin .panel__head p,
+.admin .tile__label,
+.admin .tile__note,
+.admin .admin__nav-label,
+.admin .admin__nav-hint,
+.admin .login__title,
+.admin .login__lede {
+  overflow-wrap: break-word;
+}
+
 /* Buttons must break between words, never between letters. The public shell
    sets `overflow-wrap:anywhere`, which otherwise reaches narrow admin flexes. */
 .admin button,
@@ -86,6 +103,8 @@ body:has(.admin) {
   border: 1px solid var(--line);
   border-radius: 999px;
   padding: 7px 14px;
+  /* The pill must not break "Menu" into "Me/nu" when the bar is narrow. */
+  white-space: nowrap;
 }
 
 .admin__top-right {
@@ -126,6 +145,9 @@ body:has(.admin) {
   border-radius: 999px;
   border: 1px solid var(--line);
   color: var(--bone);
+  /* Uppercase micro-type at 10px re-flows badly in a narrow flex row, so the
+     labels keep their single line and the row itself wraps instead. */
+  white-space: nowrap;
 }
 
 .admin__signout {
@@ -154,6 +176,21 @@ body:has(.admin) {
   border-right: 1px solid var(--line);
   height: calc(100dvh - 66px);
   overflow-y: auto;
+}
+
+/* The drawer's scrim. Inert on desktop, where the rail is always open and
+   `display: none` removes it from the layout entirely. */
+.admin__scrim {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  border: 0;
+  padding: 0;
+  background: rgba(4, 12, 18, 0.62);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+  cursor: default;
 }
 
 .admin__nav ul {
@@ -1906,7 +1943,22 @@ body:has(.admin) {
   border: 0;
 }
 
-/* ------------------------------------------------------------- responsive */
+/* ------------------------------------------------------------- responsive
+
+   Audit note: the mobile findings below come from measuring every admin route
+   at 320 / 360 / 375 / 390 / 430 / 768 / 1024 / 1280 / 1440px. What was wrong,
+   and why each rule is here:
+
+   1. The top bar wrapped its pills into "Me/nu" and "LIV/E" below 390px,
+      because 10px uppercase micro-type in a squeezed flex row breaks rather
+      than shrinking. The row now wraps as a whole and the labels keep one line.
+   2. The dashboard activity list overflowed the viewport by 37px at 320px —
+      the nowrap meta column had no room, so it moves under the message.
+   3. The section rail pushed the page down instead of covering it, so the
+      panel never felt like an app on a phone. It is now a slide-in drawer with
+      a scrim, closed by a link tap, a backdrop press or Escape.
+   4. Modals, tables, uploads and editors needed explicit mobile sizing.
+   Desktop (>1024px) is untouched. */
 
 @media (max-width: 1080px) {
   .content-editor {
@@ -1924,25 +1976,56 @@ body:has(.admin) {
   }
 }
 
-@media (max-width: 860px) {
+/* The rail becomes a drawer from here down. */
+@media (max-width: 1024px) {
   .admin__menu-btn {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
   }
 
   .admin__body {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* Off-canvas by default; the panel below is what shows the drawer. */
   .admin__nav {
-    position: static;
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 60;
+    width: min(300px, 86vw);
     height: auto;
-    display: none;
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
+    padding: 20px 14px calc(20px + env(safe-area-inset-bottom, 0px));
+    border-right: 1px solid var(--line);
+    background: var(--panel-solid, #0b1e2a);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition:
+      transform 0.34s var(--ease, cubic-bezier(0.22, 1, 0.36, 1)),
+      visibility 0.34s linear;
   }
 
   .admin__nav.is-open {
+    transform: none;
+    visibility: visible;
+  }
+
+  .admin__scrim {
+    display: none;
+  }
+
+  .admin__nav.is-open ~ .admin__scrim,
+  body:has(.admin__nav.is-open) .admin__scrim {
     display: block;
+  }
+
+  /* Scrolling the page while the drawer is open would move the content behind
+     it, so the page itself is held still instead. */
+  body:has(.admin__nav.is-open) {
+    overflow: hidden;
   }
 
   .admin__who {
@@ -1963,9 +2046,146 @@ body:has(.admin) {
   }
 }
 
-@media (max-width: 560px) {
+@media (max-width: 860px) {
+  /* The brand keeps its wordmark; only the redundant "ADMIN" tag goes, which
+     frees the room the menu button and the account row need. */
+  .admin__brand em {
+    display: none;
+  }
+
+  /* Two review/enquiry rows of buttons wrap onto two lines cleanly. */
+  .review-row__actions,
+  .enquiry-row__actions {
+    gap: 6px;
+  }
+
+  .review-row__actions .btn-a,
+  .enquiry-row__actions .btn-a {
+    flex: 1 1 auto;
+  }
+}
+
+@media (max-width: 640px) {
   .admin__top {
     flex-wrap: wrap;
+    gap: 10px 12px;
+    padding: 12px 14px;
+  }
+
+/* Two rows: brand + menu button on the first, the account controls on the
+     second. Nothing is squeezed, nothing overlaps, and the bar stays ~100px. */
+  .admin__menu-btn {
+    order: 2;
+    flex: 0 0 auto;
+    margin-left: auto;
+  }
+
+  .admin__brand {
+    order: 1;
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .admin__top-right {
+    order: 3;
+    width: 100%;
+    justify-content: flex-start;
+    gap: 8px;
+  }
+
+  .admin__view,
+  .admin__signout {
+    padding: 9px 12px;
+  }
+
+  /* The sound switch inside the LIVE pill was a 26px target — under the 32px
+     minimum a thumb can reliably hit. It grows on touch, and the pill with it. */
+  .alerts__sound {
+    width: 32px;
+    height: 32px;
+  }
+
+  /* "LIVE" is decoration next to the account controls — the sound switch and
+     the arrival toast already communicate a new enquiry. */
+  .alerts__label {
+    display: none;
+  }
+
+  .alerts {
+    padding: 5px 8px;
+  }
+
+  .stack {
+    gap: 16px;
+  }
+
+  /* Two compact stat cards per row instead of one long tall column. */
+  .tiles {
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 10px;
+  }
+
+  .tile {
+    padding: 13px;
+  }
+
+  .tile__value {
+    font-size: 26px;
+  }
+
+  .tile__label {
+    font-size: 9px;
+    letter-spacing: 0.1em;
+  }
+
+  /* The activity list: the meta moves under the message so the row can never
+     force the panel wider than the viewport. */
+  .activity li {
+    grid-template-columns: 8px minmax(0, 1fr);
+    gap: 4px 10px;
+  }
+
+  .activity__meta {
+    grid-column: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  /* A wide table keeps its horizontal scroll, but the row actions underneath
+     stop fighting the cell padding for room. */
+  .table-a th,
+  .table-a td {
+    padding: 10px 11px;
+  }
+
+  .table-a__row-actions {
+    min-width: 132px;
+  }
+
+  .modal-a {
+    width: min(560px, calc(100vw - 20px));
+    max-height: calc(100dvh - 24px);
+  }
+
+  .modal-a--wide {
+    width: min(760px, calc(100vw - 20px));
+  }
+
+  .modal-a__body {
+    padding: 16px 14px;
+    max-height: calc(100dvh - 150px);
+  }
+
+  .modal-a__foot {
+    justify-content: stretch;
+  }
+
+  .modal-a__foot .btn-a {
+    flex: 1 1 auto;
+  }
+
+  .detail-a {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .media-a {
@@ -1983,6 +2203,50 @@ body:has(.admin) {
     max-width: 100%;
   }
 
+  .cropper__controls {
+    gap: 12px;
+  }
+
+  .cropper__control {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .cropper__preview {
+    max-width: 100%;
+  }
+
+  /* The buttons under an upload are actions, not a radio row: stack them. */
+  .toast {
+    left: clamp(10px, 3vw, 24px);
+    right: clamp(10px, 3vw, 24px);
+    width: auto;
+    max-width: none;
+  }
+
+  .toast__actions {
+    flex-wrap: wrap;
+  }
+}
+
+/* The small phones: 320–430px is where the panel is actually used. */
+@media (max-width: 430px) {
+  .admin__main {
+    padding: 18px 13px 70px;
+  }
+
+  .page-head__title {
+    font-size: clamp(24px, 7.4vw, 30px);
+  }
+
+  .page-head__lede {
+    font-size: 13px;
+  }
+
+  .panel {
+    padding: 14px;
+  }
+
   .pairs__row,
   .lines-a__row {
     grid-template-columns: minmax(0, 1fr);
@@ -1991,17 +2255,59 @@ body:has(.admin) {
   .pairs__remove,
   .lines-a__remove {
     justify-self: end;
-    padding: 6px 12px;
+    padding: 8px 14px;
   }
 
-  .tile__value {
-    font-size: 28px;
+  .tiers-a__row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tiers-a__actions {
+    justify-content: stretch;
+  }
+
+  .tiers-a__actions .btn-a {
+    width: 100%;
+  }
+
+  .membership-actions .btn-a {
+    width: 100%;
+  }
+
+  .media-source {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .media-a__thumb {
+    width: 76px;
+  }
+
+  .tabs-a__btn {
+    flex: 1 1 auto;
+    font-size: 9px;
+  }
+
+  .chip-a {
+    font-size: 9px;
+    padding: 7px 11px;
+  }
+
+  .login__card {
+    padding: 20px 16px;
+  }
+
+  .login__title {
+    font-size: 26px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+.admin__nav {
+    transition: none;
   }
 }
 

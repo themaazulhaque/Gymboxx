@@ -20,8 +20,22 @@ export default function Footer({ content }: { content: SiteCopy['site'] }) {
       <div className="wrap">
         <div className="footer__top">
           <div className="footer__brand">
-            <Link className="footer__wordmark" href="/#home" aria-label="GYMBOXX Reloaded — back to top">
-              GYMBO<span>XX</span>
+            <Link className="footer__brand-link" href="/#home" aria-label="GYMBOXX Reloaded — back to top">
+              {/* The same shared emblem the navbar uses (the root-level
+                  `gemini-svg.svg` is byte-identical), so the footer lockup reads
+                  emblem-first like the nav does. */}
+              <img
+                className="footer__mark"
+                src="/assets/img/gymboxx-emblem.svg"
+                alt=""
+                width={54}
+                height={54}
+                loading="lazy"
+                decoding="async"
+              />
+              <span className="footer__wordmark">
+                GYMBO<span>XX</span>
+              </span>
             </Link>
             <p>
               {content.tagline}.

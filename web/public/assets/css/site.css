@@ -687,3 +687,132 @@
     transform: none;
   }
 }
+
+/* ==========================================================================
+   6. FLOATING CONTACT DOCK
+   --------------------------------------------------------------------------
+   WhatsApp and a direct call, stacked on the right edge. The buttons are
+   anchors with real `href`s, so a click opens the chat app or the dialer on
+   its own — nothing here needs JavaScript, and a visitor with JS off still
+   gets both routes.
+
+   It sits above the shell's clipped frame, below the mobile menu (z 80) and
+   below the install modal (z 90), so it never covers a surface the visitor
+   is meant to be reading.
+   ========================================================================== */
+
+.dock {
+  position: fixed;
+  right: max(14px, env(safe-area-inset-right, 0px));
+  bottom: max(18px, env(safe-area-inset-bottom, 0px));
+  z-index: 70;
+  display: grid;
+  gap: 10px;
+  justify-items: end;
+}
+
+.dock__btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  text-decoration: none;
+  box-shadow: 0 12px 28px rgba(7, 20, 29, 0.3);
+  transition: transform 0.3s var(--ease), box-shadow 0.3s var(--ease), filter 0.3s var(--ease);
+}
+
+.dock__btn--wa {
+  background: #1fa855;
+  color: #fff;
+}
+
+.dock__btn--call {
+  background: var(--cobalt-deep);
+  color: var(--bone);
+}
+
+.dock__btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 18px 34px rgba(7, 20, 29, 0.38);
+  filter: brightness(1.06);
+}
+
+.dock__btn:active {
+  transform: translateY(0);
+}
+
+.dock__icon {
+  display: block;
+  width: 24px;
+  height: 24px;
+}
+
+/* The label is carried by the accessible name and the title, so it is only
+   painted on hover: a tooltip, never a permanent stripe of text across the
+   corner of the page. */
+.dock__tip {
+  position: absolute;
+  right: calc(100% + 10px);
+  top: 50%;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--bone);
+  font: 500 9px/1 var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-50%) translateX(6px);
+  transition: opacity 0.25s var(--ease), transform 0.25s var(--ease);
+}
+
+.dock__btn:hover .dock__tip,
+.dock__btn:focus-visible .dock__tip {
+  opacity: 1;
+  transform: translateY(-50%) translateX(0);
+}
+
+.dock__btn:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 3px;
+}
+
+/* Phones: the corner is tighter, the targets stay thumb-sized. */
+@media (max-width: 640px) {
+  .dock {
+    right: max(10px, env(safe-area-inset-right, 0px));
+    bottom: max(14px, env(safe-area-inset-bottom, 0px));
+    gap: 8px;
+  }
+
+  .dock__btn {
+    width: 50px;
+    height: 50px;
+  }
+
+  .dock__icon {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+/* The mobile menu is a full-screen sheet at z 80, so the dock steps aside
+   rather than floating over the visitor's navigation. */
+body.menu-open .dock {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dock__btn,
+  .dock__tip {
+    transition: none;
+  }
+
+  .dock__btn:hover {
+    transform: none;
+  }
+}

@@ -7,6 +7,7 @@ import Sprite from './Sprite';
 import Footer from './Footer';
 import InstallApp from './InstallApp';
 import PwaRegistrar from './PwaRegistrar';
+import ContactDock from './ContactDock';
 
 export const HOME_LINKS: NavLink[] = [
   { href: '/#home', label: 'Home', sectionId: 'home' },
@@ -98,6 +99,18 @@ export default function SiteShell({
 
       {/* One service worker registration for the whole site. */}
       <PwaRegistrar />
+
+      {/* WhatsApp and a direct call, fixed to the right edge on every public
+          page. The numbers are the membership card's own — `site.whatsapp`
+          and `site.phone` — so the two can never drift apart. It sits outside
+          `.shell` so the frame's `overflow: clip` cannot cut it off, and it is
+          part of this shell alone, which is why it never reaches /admin. */}
+      <ContactDock
+        whatsapp={content.site.whatsapp}
+        whatsappMessage={content.membership.whatsappMessage}
+        phone={content.site.phone}
+      />
+
       <MotionObserver />
     </>
   );
